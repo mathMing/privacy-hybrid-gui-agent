@@ -76,7 +76,10 @@ python -m gui_agent.cli eval --suite benchmark30 --output-dir runs/benchmark30
 # 5. 启动只读审计回放与消融对比看板（内置零依赖 HTTP 服务，无需额外装包）
 python -m gui_agent.cli serve-audit --dir runs --port 8765
 
-# 6. 检查后续远程 GPU 服务器的连通性（配置 .env 后使用）
+# 6. 跑带占位符保真度（placeholder fidelity）与 failure_cases.jsonl 导出的评测（服务器连上后去掉 --mock）
+python -m gui_agent.cli eval-live --mock --limit 6 --output-dir runs/live_eval_mock
+
+# 7. 检查后续远程 GPU 服务器的连通性（配置 .env 后使用）
 python -m gui_agent.cli check-remote
 ```
 

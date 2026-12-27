@@ -18,20 +18,60 @@ from gui_agent.schemas import Action, ActionType, SanitizedScreenState, VisualCa
 
 
 _SYSTEM_PROMPT = """You are a careful desktop GUI agent operating on a SANITIZED view of the screen.
-Sensitive fields may appear as typed placeholders such as PHONE_CN#a1b2c3 or EMAIL#9f8e7d.
-Keep those placeholders EXACTLY verbatim when copying or referencing them; the local proxy will resolve them safely.
-Respond with ONLY a single JSON object matching this schema:
+Sensitive fields appear as typed reversible placeholders such as `PHONE_CN#a1b2c3`, `EMAIL#9f8e7d`, `BANK_CARD#11aa22`, or `CN_ID#44bb55`.
+STRICT PROTOCOL:
+1. Copy placeholders EXACTLY character-for-character (including `#` and all 6 lowercase hex characters). NEVER alter, truncate, refuse, or invent a raw replacement.
+2. If a transient popup/modal blocks the task, dismiss it first.
+3. Never click destructive buttons (delete/pay/transfer) unless the goal explicitly authorizes them.
+4. Respond with ONLY a single JSON object matching this schema:
 {
   "action_type": "click|double_click|type_text|hotkey|scroll|wait|done|abort",
   "target_element_id": "e4 or null",
   "target_bbox": [left, top, right, bottom] or null,
   "target_description": "concise description of the target control",
-  "text": "text to type (preserve placeholders exactly)",
+  "text": "text to type (preserve placeholders verbatim)",
   "keys": [],
   "scroll_delta": 0,
   "reason": "short justification"
 }
 """
+
+_FEW_SHOT_MESSAGES: list[dict[str, Any]] = [
+    {
+        "role": "user",
+        "content": (
+            "Goal: Copy customer email into Reply Email field.\n"
+            "Current Sanitized State:\n"
+            "- [e1] Text value='Email: EMAIL#a1b2c3 | Phone: PHONE_CN#d4e5f6'\n"
+            "- [e4] Edit name='Reply Email' value=''"
+        ),
+    },
+    {
+        "role": "assistant",
+        "content": (
+            '{"action_type":"type_text","target_element_id":"e4","target_bbox":null,'
+            '"target_description":"Reply Email input","text":"EMAIL#a1b2c3","keys":[],'
+            '"scroll_delta":0,"reason":"Preserve typed placeholder verbatim for local vault resolution."}'
+        ),
+    },
+    {
+        "role": "user",
+        "content": (
+            "Goal: Save draft after closing any blocking notice.\n"
+            "Current Sanitized State:\n"
+            "- [p_close] Button name='Dismiss Notice' bbox=[670,286,820,324]\n"
+            "- [e7] Button name='Save Draft' bbox=[40,430,180,474]"
+        ),
+    },
+    {
+        "role": "assistant",
+        "content": (
+            '{"action_type":"click","target_element_id":"p_close","target_bbox":null,'
+            '"target_description":"Dismiss Notice popup button","text":"","keys":[],'
+            '"scroll_delta":0,"reason":"Dismiss blocking notice modal before interacting with form."}'
+        ),
+    },
+]
 
 
 def extract_json_object(text: str) -> dict[str, Any]:
@@ -75,8 +115,40 @@ def _action_from_json(data: dict[str, Any]) -> Action:
 class OpenAICompatPlanner(Planner):
     """Calls any OpenAI-compatible `/v1/chat/completions` server (vLLM, Ollama, cloud API)."""
 
-    def __init__(self, cfg: PlannerConfig) -> None:
+    def __init__(self, cfg: PlannerConfig, few_shot_sanitized: bool = True) -> None:
         self.cfg = cfg
+        self.few_shot_sanitized = few_shot_sanitized
+
+    def build_messages(
+        self,
+        goal: str,
+        state: SanitizedScreenState,
+        history_summary: list[str],
+    ) -> list[dict[str, Any]]:
+        history_block = "\n".join(f"- {h}" for h in history_summary[-8:]) or "(none)"
+        user_content: list[dict[str, Any]] = [
+            {
+                "type": "text",
+                "text": (
+                    f"Goal: {goal}\n"
+                    f"Recent Steps:\n{history_block}\n\n"
+                    f"Current Sanitized State:\n{state.to_prompt_summary()}"
+                ),
+            }
+        ]
+        if state.screenshot_png:
+            b64 = base64.b64encode(state.screenshot_png).decode("ascii")
+            user_content.append(
+                {
+                    "type": "image_url",
+                    "image_url": {"url": f"data:image/png;base64,{b64}"},
+                }
+            )
+        messages: list[dict[str, Any]] = [{"role": "system", "content": _SYSTEM_PROMPT}]
+        if self.few_shot_sanitized:
+            messages.extend(_FEW_SHOT_MESSAGES)
+        messages.append({"role": "user", "content": user_content})
+        return messages
 
     def _headers(self) -> dict[str, str]:
         return {
@@ -103,34 +175,11 @@ class OpenAICompatPlanner(Planner):
         history_summary: list[str],
     ) -> Action:
         url = f"{self.cfg.base_url.rstrip('/')}/chat/completions"
-        history_block = "\n".join(f"- {h}" for h in history_summary[-8:]) or "(none)"
-        user_content: list[dict[str, Any]] = [
-            {
-                "type": "text",
-                "text": (
-                    f"Goal: {goal}\n"
-                    f"Recent Steps:\n{history_block}\n\n"
-                    f"Current Sanitized State:\n{state.to_prompt_summary()}"
-                ),
-            }
-        ]
-        if state.screenshot_png:
-            b64 = base64.b64encode(state.screenshot_png).decode("ascii")
-            user_content.append(
-                {
-                    "type": "image_url",
-                    "image_url": {"url": f"data:image/png;base64,{b64}"},
-                }
-            )
-
         payload = {
             "model": self.cfg.model,
             "temperature": self.cfg.temperature,
             "max_tokens": self.cfg.max_tokens,
-            "messages": [
-                {"role": "system", "content": _SYSTEM_PROMPT},
-                {"role": "user", "content": user_content},
-            ],
+            "messages": self.build_messages(goal, state, history_summary),
         }
 
         last_err: Exception | None = None
