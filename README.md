@@ -31,7 +31,8 @@
 │   ├── default.yaml               # 主配置（mock / hybrid、脱敏模式、远程端点）
 │   └── denylist.yaml              # 敏感窗口黑名单与高危动作规则
 ├── docs/
-│   └── ARCHITECTURE.md            # 架构设计、实验矩阵与开题说明
+│   ├── ARCHITECTURE.md            # 架构设计、实验矩阵与开题说明
+│   └── PIPELINE_AND_RESEARCH.md   # 全链路 Pipeline、三端部署拓扑、创新点与社区贡献
 ├── scripts/
 │   ├── check_env.py               # 本机/服务器依赖、DPI 与 GPU 探测
 │   └── remote_server_template.md  # 后续接入 GPU 服务器的 vLLM / OmniParser 启动清单
@@ -48,6 +49,12 @@
 │   └── cli.py                     # 命令行入口
 └── tests/                         # 全链路单元测试
 ```
+
+## 文档导航
+
+- [全链路 Pipeline、三端拓扑、创新点与社区贡献](docs/PIPELINE_AND_RESEARCH.md)
+- [系统架构与实验设计](docs/ARCHITECTURE.md)
+- [GPU 服务器接入模板](scripts/remote_server_template.md)
 
 ## 快速开始（本机零 GPU 跑通骨架）
 
