@@ -9,8 +9,9 @@ from pathlib import Path
 
 from gui_agent.action.mock import MockActionExecutor
 from gui_agent.config import load_config, load_denylist
+from gui_agent.eval.live_runner import run_live_vlm_eval
 from gui_agent.eval.runner import run_benchmark_suite, run_privacy_ablation
-from gui_agent.grounding.mock import MockPlanner, MockVisualGrounder
+from gui_agent.grounding.mock import MockPlanner, MockVisualGrounder, ScenarioAwareMockPlanner
 from gui_agent.grounding.openai_compat import OmniParserHTTPGrounder, OpenAICompatPlanner
 from gui_agent.perception.mock import MockPerceptionProvider
 from gui_agent.privacy.proxy import LocalPrivacyProxy
@@ -138,6 +139,36 @@ def _cmd_inspect_ui(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_eval_live(args: argparse.Namespace) -> int:
+    cfg = load_config(args.config)
+    modes = [m.strip() for m in args.modes.split(",") if m.strip()]
+    domains = [d.strip() for d in args.domains.split(",") if d.strip()] if args.domains else None
+
+    if args.mock:
+        def factory(spec):
+            copy_plan = [(c.target_element_id, c.entity_type, c.source_element_id) for c in spec.expected_copies]
+            return ScenarioAwareMockPlanner(
+                copy_plan=copy_plan,
+                summary_element_id="e6",
+                popup_dismiss_id=spec.popup_dismiss_id,
+                export_icon_id=spec.export_icon_id,
+            )
+    else:
+        def factory(_spec):
+            return OpenAICompatPlanner(cfg.planner, few_shot_sanitized=not args.zero_shot)
+
+    _, _, paths = run_live_vlm_eval(
+        planner_factory=factory,
+        modes=modes,
+        domains=domains,
+        limit=args.limit,
+        output_dir=args.output_dir,
+    )
+    print(Path(paths["markdown"]).read_text(encoding="utf-8"))
+    print(f"Saved: {paths['json']}, {paths['failures']}, {paths['markdown']}")
+    return 0
+
+
 def _cmd_serve_audit(args: argparse.Namespace) -> int:
     from gui_agent.server.audit_app import create_builtin_server
 
@@ -179,7 +210,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_ui.add_argument("--limit", type=int, default=30)
     p_ui.set_defaults(func=_cmd_inspect_ui)
 
-    p_srv = sub.add_parser("serve-audit", help="Launch read-only FastAPI audit replay dashboard")
+    p_live = sub.add_parser("eval-live", help="Run remote VLM (or --mock) eval with placeholder fidelity tracking")
+    p_live.add_argument("--modes", default="placeholder")
+    p_live.add_argument("--domains", default="", help="Comma-separated domains: crm,finance,medical")
+    p_live.add_argument("--limit", type=int, default=0, help="Limit number of tasks (0 = all)")
+    p_live.add_argument("--zero-shot", action="store_true", help="Disable few-shot sanitized protocol examples")
+    p_live.add_argument("--mock", action="store_true", help="Use offline scenario-aware mock planner")
+    p_live.add_argument("--output-dir", default="runs/live_eval")
+    p_live.set_defaults(func=_cmd_eval_live)
+
+    p_srv = sub.add_parser("serve-audit", help="Launch read-only audit replay dashboard")
     p_srv.add_argument("--dir", default="runs")
     p_srv.add_argument("--host", default="127.0.0.1")
     p_srv.add_argument("--port", type=int, default=8765)
