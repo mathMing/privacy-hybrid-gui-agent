@@ -9,7 +9,7 @@ from pathlib import Path
 
 from gui_agent.action.mock import MockActionExecutor
 from gui_agent.config import load_config, load_denylist
-from gui_agent.eval.runner import run_privacy_ablation
+from gui_agent.eval.runner import run_benchmark_suite, run_privacy_ablation
 from gui_agent.grounding.mock import MockPlanner, MockVisualGrounder
 from gui_agent.grounding.openai_compat import OmniParserHTTPGrounder, OpenAICompatPlanner
 from gui_agent.perception.mock import MockPerceptionProvider
@@ -84,6 +84,18 @@ def _cmd_demo(args: argparse.Namespace) -> int:
 
 def _cmd_eval(args: argparse.Namespace) -> int:
     modes = [m.strip() for m in args.modes.split(",") if m.strip()]
+    if args.suite == "benchmark30":
+        domains = [d.strip() for d in args.domains.split(",") if d.strip()] if args.domains else None
+        _, paths = run_benchmark_suite(
+            modes=modes,
+            domains=domains,
+            output_dir=args.output_dir,
+            save_screenshots=args.save_screenshots,
+        )
+        print(Path(paths["markdown"]).read_text(encoding="utf-8"))
+        print(f"Saved: {paths['json']}, {paths['csv']}, {paths['markdown']}")
+        return 0
+
     results = run_privacy_ablation(modes=modes, output_dir=args.output_dir)
     header = f"{'mode':<12} {'done':<6} {'exact':<6} {'leak':<8} {'uia':<4} {'vis':<4} {'priv_ms':<9}"
     print(header)
@@ -137,9 +149,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_demo.add_argument("--mock", action="store_true", help="Force offline mock providers")
     p_demo.set_defaults(func=_cmd_demo)
 
-    p_eval = sub.add_parser("eval", help="Compare privacy modes (none vs blackout vs placeholder)")
+    p_eval = sub.add_parser("eval", help="Compare privacy modes (smoke or 30-task benchmark)")
+    p_eval.add_argument("--suite", choices=["smoke", "benchmark30"], default="smoke")
+    p_eval.add_argument("--domains", default="", help="Comma-separated domains: crm,finance,medical")
     p_eval.add_argument("--modes", default="none,blackout,placeholder")
     p_eval.add_argument("--output-dir", default="runs/eval")
+    p_eval.add_argument("--save-screenshots", action="store_true")
     p_eval.set_defaults(func=_cmd_eval)
 
     p_remote = sub.add_parser("check-remote", help="Probe remote OpenAI-compatible VLM & OmniParser endpoints")

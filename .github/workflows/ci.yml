@@ -43,3 +43,6 @@ jobs:
 
       - name: Run privacy ablation smoke test
         run: python -m gui_agent.cli eval --modes none,blackout,placeholder
+
+      - name: Run 30-task synthetic benchmark suite
+        run: python -m gui_agent.cli eval --suite benchmark30 --output-dir runs/benchmark30
