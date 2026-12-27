@@ -9,6 +9,8 @@ from copy import deepcopy
 from PIL import Image, ImageDraw
 
 from gui_agent.privacy.detectors import PIIDetector, RegexPIIDetector
+from gui_agent.privacy.fusion import fuse_ocr_redactions
+from gui_agent.privacy.ocr import OCRProvider
 from gui_agent.privacy.vault import PrivacyVault
 from gui_agent.schemas import (
     Action,
@@ -35,12 +37,14 @@ class LocalPrivacyProxy:
         mode: PrivacyMode | str = PrivacyMode.PLACEHOLDER,
         detector: PIIDetector | None = None,
         vault: PrivacyVault | None = None,
+        ocr_provider: OCRProvider | None = None,
         redact_screenshots: bool = True,
         redact_ui_tree: bool = True,
     ) -> None:
         self.mode = PrivacyMode(mode)
         self.detector = detector or RegexPIIDetector()
         self.vault = vault or PrivacyVault()
+        self.ocr_provider = ocr_provider
         self.redact_screenshots = redact_screenshots
         self.redact_ui_tree = redact_ui_tree
 
@@ -112,6 +116,22 @@ class LocalPrivacyProxy:
             else state.window_title
         )
 
+        # Fuse pixel-only PII detected by optional local OCR provider (IoU deduplicated vs UIA boxes)
+        ocr_redacted_count = 0
+        if self.ocr_provider is not None and self.mode != PrivacyMode.NONE and state.screenshot_png:
+            ocr_spans = self.ocr_provider.extract(state.screenshot_png, state.width, state.height)
+            uia_boxes = [box for box, _ in boxes_to_mask]
+            ocr_records, ocr_masks = fuse_ocr_redactions(
+                ocr_spans=ocr_spans,
+                existing_boxes=uia_boxes,
+                detector=self.detector,
+                vault=self.vault,
+                mode=self.mode,
+            )
+            redactions.extend(ocr_records)
+            boxes_to_mask.extend(ocr_masks)
+            ocr_redacted_count = len(ocr_records)
+
         screenshot_bytes = state.screenshot_png
         if (
             screenshot_bytes
@@ -122,6 +142,8 @@ class LocalPrivacyProxy:
             screenshot_bytes = self._mask_screenshot(screenshot_bytes, boxes_to_mask)
 
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        meta = dict(state.metadata)
+        meta["ocr_redacted_count"] = ocr_redacted_count
         return SanitizedScreenState(
             window_title=title,
             process_name=state.process_name,
@@ -132,7 +154,7 @@ class LocalPrivacyProxy:
             mode=self.mode,
             redactions=redactions,
             privacy_overhead_ms=elapsed_ms,
-            metadata=dict(state.metadata),
+            metadata=meta,
         )
 
     def _mask_screenshot(self, png_bytes: bytes, boxes: list[tuple[BBox, str]]) -> bytes:

@@ -13,6 +13,7 @@ from gui_agent.privacy.proxy import LocalPrivacyProxy
 from gui_agent.safety.audit import AuditLogger
 from gui_agent.safety.guard import SafetyGuard
 from gui_agent.schemas import ActionType, StepRecord, UIElement
+from gui_agent.workflow.verifier import ActionVerifier
 
 
 @dataclass
@@ -43,6 +44,7 @@ class HybridAgentLoop:
         safety: SafetyGuard,
         executor: ActionExecutor,
         audit: AuditLogger,
+        verifier: ActionVerifier | None = None,
     ) -> None:
         self.perception = perception
         self.privacy = privacy
@@ -51,6 +53,7 @@ class HybridAgentLoop:
         self.safety = safety
         self.executor = executor
         self.audit = audit
+        self.verifier = verifier
 
     def run(self, goal: str) -> RunSummary:
         self.safety.reset()
@@ -152,7 +155,16 @@ class HybridAgentLoop:
             # 6) Resolve typed placeholders back into real values strictly inside local memory
             exec_action = self.privacy.resolve_action(action)
             exec_res = self.executor.execute(exec_action, target_element=target_el)
-            self.safety.record_outcome(exec_res.success)
+            verify_note = ""
+            effective_ok = exec_res.success
+            if self.verifier is not None and exec_res.success and action.action_type not in {ActionType.DONE, ActionType.WAIT, ActionType.ABORT}:
+                after_state = self.perception.capture()
+                v_res = self.verifier.verify(exec_action, raw_state, after_state)
+                effective_ok = effective_ok and v_res.verified
+                verify_note = f" | verify={v_res.reason}"
+                if v_res.popup_detected:
+                    verify_note += f" (popup={v_res.popup_dismiss_id})"
+            self.safety.record_outcome(effective_ok)
 
             rec = StepRecord(
                 step_index=step_index,
@@ -164,8 +176,8 @@ class HybridAgentLoop:
                 risk_level=decision.risk_level.value,
                 approved=True,
                 execution_channel=exec_res.channel,
-                execution_success=exec_res.success,
-                execution_message=exec_res.message,
+                execution_success=effective_ok,
+                execution_message=exec_res.message + verify_note,
                 privacy_overhead_ms=sanitized.privacy_overhead_ms,
                 planner_latency_ms=plan_ms,
                 execution_latency_ms=exec_res.latency_ms,
