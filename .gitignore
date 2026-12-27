@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+dist/
+build/
+
+# Secrets & local overrides
+.env
+*.pem
+*.key
+
+# Run artifacts & screenshots (may contain sensitive data if captured live)
+runs/
+captures/
+*.png.tmp
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

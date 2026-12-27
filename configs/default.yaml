@@ -1,0 +1,54 @@
+mode: mock # mock | hybrid
+dry_run: true
+
+privacy:
+  mode: placeholder # none | blackout | placeholder
+  detector: regex # regex | composite (regex + optional ML/OCR adapter)
+  redact_screenshots: true
+  redact_ui_tree: true
+  # Deterministic salt prefix per session; actual token IDs come from in-memory Vault
+  placeholder_style: typed_hash # typed_hash -> EMAIL#a1b2c3
+  min_confidence: 0.6
+
+perception:
+  backend: mock # mock | windows
+  include_offscreen: false
+  max_ui_elements: 250
+  enable_dpi_awareness: true
+
+action:
+  backend: mock # mock | windows
+  uia_first: true
+  fallback_to_visual: true
+  post_action_wait_sec: 0.35
+  enable_failsafe: true
+
+planner:
+  backend: mock # mock | openai_compat
+  base_url: http://127.0.0.1:8000/v1
+  api_key_env: VLM_API_KEY
+  model: mock-planner
+  temperature: 0.0
+  max_tokens: 512
+  timeout_sec: 30.0
+  max_retries: 2
+
+grounder:
+  backend: mock # mock | openai_compat | omniparser_http
+  endpoint: ""
+  api_key_env: GROUNDER_API_KEY
+  model: ""
+  timeout_sec: 15.0
+
+safety:
+  max_steps: 20
+  max_runtime_sec: 120.0
+  max_consecutive_failures: 3
+  require_human_approval_for_risk: high # never | high | medium
+  allow_raw_pii_in_audit: false
+  denylist_path: configs/denylist.yaml
+
+audit:
+  output_dir: runs
+  save_sanitized_screenshots: true
+  save_raw_screenshots: false # keep false by default for strict privacy

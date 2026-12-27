@@ -1,0 +1,39 @@
+name: Bug Report
+description: 报告程序错误、脱敏漏检、安全护栏绕过或远程服务对接问题（请勿贴真实 PII）
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > 请勿在 Issue 中粘贴真实姓名、手机号、邮箱、证件号、API Key 或真实屏幕截图，请一律使用虚构测试数据。
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 发生了什么？预期行为是什么？
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤 / 命令
+      placeholder: |
+        1. python -m gui_agent.cli ...
+        2. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: 运行模式
+      options:
+        - mock (离线骨架)
+        - hybrid (Windows + 远程 VLM)
+        - eval (微基准评测)
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: 环境信息
+      description: 附上 `python scripts/check_env.py` 输出（注意去除私有 IP / 密钥）

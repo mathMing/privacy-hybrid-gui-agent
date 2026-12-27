@@ -1,0 +1,55 @@
+# Windows or browser window titles matching any keyword/pattern are hard-blocked
+# before screenshot capture or UI-tree reading occurs.
+blocked_window_keywords:
+  - "1Password"
+  - "Bitwarden"
+  - "KeePass"
+  - "Windows Security"
+  - "网银"
+  - "支付宝"
+  - "网上银行"
+  - "微信支付"
+  - "WeChat"
+  - "Telegram"
+  - "Signal"
+  - "私钥"
+  - "密码管理器"
+
+# Control/element labels or action intents that trigger approval gates.
+high_risk_keywords:
+  - "delete"
+  - "remove"
+  - "drop"
+  - "format"
+  - "pay"
+  - "transfer"
+  - "submit payment"
+  - "send email"
+  - "publish"
+  - "uninstall"
+  - "删除"
+  - "清空"
+  - "转账"
+  - "付款"
+  - "支付"
+  - "发送"
+  - "卸载"
+  - "格式化"
+  - "提交订单"
+
+medium_risk_keywords:
+  - "submit"
+  - "save"
+  - "confirm"
+  - "overwrite"
+  - "提交"
+  - "确认"
+  - "覆盖"
+  - "保存"
+
+# Sensitive processes (lowercase match) to deny capture outright
+blocked_processes:
+  - "keepass.exe"
+  - "1password.exe"
+  - "bitwarden.exe"
+  - "mstsc.exe"

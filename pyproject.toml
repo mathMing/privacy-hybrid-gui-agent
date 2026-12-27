@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "privacy-hybrid-gui-agent"
+version = "0.1.0"
+description = "Local-first, privacy-preserving hybrid GUI agent (UIA + visual fallback + record-and-distill + remote VLM server ready)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "PyYAML>=6.0",
+    "Pillow>=10.0",
+    "httpx>=0.25",
+]
+
+[project.optional-dependencies]
+windows = [
+    "mss>=9.0",
+    "pyautogui>=0.9.54",
+    "uiautomation>=2.0.18",
+    "pywinauto>=0.6.8",
+    "pynput>=1.7.6",
+]
+browser = [
+    "playwright>=1.45",
+]
+privacy-ml = [
+    # Optional on-device ML/OCR/ONNX PII detectors (install when ready)
+    "onnxruntime>=1.18",
+    "transformers>=4.46",
+]
+server = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+gui-agent = "gui_agent.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-q"

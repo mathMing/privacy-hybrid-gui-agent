@@ -1,0 +1,40 @@
+name: Benchmark Scenario Proposal
+description: 提交新的合成隐私/扰动评测场景（用于扩充 25–35 题微基准）
+labels: ["benchmark"]
+body:
+  - type: input
+    id: scenario_name
+    attributes:
+      label: 场景名称
+      placeholder: 例如：医疗病历字段脱敏录入 + 干扰弹窗
+    validations:
+      required: true
+  - type: dropdown
+    id: domain
+    attributes:
+      label: 所属领域
+      options:
+        - 客服工单 / CRM
+        - 财务报销 / 表单
+        - 医疗 / 科研脱敏录入
+        - 运维配置 / API Key
+        - 跨应用桌面流程
+    validations:
+      required: true
+  - type: checkboxes
+    id: perturbations
+    attributes:
+      label: 包含的扰动类型
+      options:
+        - label: 移除无障碍标签（强制触发视觉兜底）
+        - label: 干扰弹窗 / 遮挡
+        - label: 按钮位置偏移 / DPI 缩放
+        - label: 无前缀中文非正则 PII
+        - label: 跨轮多实体占位符指代
+  - type: textarea
+    id: gold_spec
+    attributes:
+      label: 任务目标与验收标准（仅虚构数据）
+      placeholder: 描述初始状态、目标动作、合成真值 PII 列表及期望完成判据。
+    validations:
+      required: true

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Architecture & Experiment Design
+    url: https://github.com/mathMing/privacy-hybrid-gui-agent/blob/main/docs/ARCHITECTURE.md
+    about: 查看系统架构、模块解耦契约与对照实验设计
+  - name: Security & Privacy Policy
+    url: https://github.com/mathMing/privacy-hybrid-gui-agent/blob/main/SECURITY.md
+    about: 提交隐私泄露或安全问题前请先阅读此说明
