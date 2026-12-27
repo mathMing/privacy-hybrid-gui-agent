@@ -22,7 +22,7 @@ from gui_agent.schemas import Action, ActionType, PrivacyMode, StepRecord
 
 _DOM_EXTRACT_JS = """() => {
   const nodes = [];
-  const selectors = ['input', 'textarea', 'button', '.pii-box', '.ocr-banner'];
+  const selectors = ['input', 'textarea', 'button', '.pii-box', '.ocr-banner', '#status-log'];
   for (const el of document.querySelectorAll(selectors.join(','))) {
     const r = el.getBoundingClientRect();
     if (r.width <= 1 || r.height <= 1) continue;
