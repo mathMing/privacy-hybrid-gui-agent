@@ -138,6 +138,20 @@ def _cmd_inspect_ui(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_serve_audit(args: argparse.Namespace) -> int:
+    from gui_agent.server.audit_app import create_builtin_server
+
+    server = create_builtin_server(runs_dir=args.dir, host=args.host, port=args.port)
+    print(f"Serving read-only audit dashboard at http://{args.host}:{args.port} (root={args.dir})")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="gui-agent", description="Privacy-preserving hybrid GUI agent CLI")
     parser.add_argument("--config", default="configs/default.yaml", help="Path to YAML config")
@@ -164,6 +178,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_ui.add_argument("--max-elements", type=int, default=120)
     p_ui.add_argument("--limit", type=int, default=30)
     p_ui.set_defaults(func=_cmd_inspect_ui)
+
+    p_srv = sub.add_parser("serve-audit", help="Launch read-only FastAPI audit replay dashboard")
+    p_srv.add_argument("--dir", default="runs")
+    p_srv.add_argument("--host", default="127.0.0.1")
+    p_srv.add_argument("--port", type=int, default=8765)
+    p_srv.set_defaults(func=_cmd_serve_audit)
 
     return parser
 

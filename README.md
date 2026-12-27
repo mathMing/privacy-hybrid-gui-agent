@@ -64,8 +64,12 @@ python -m gui_agent.cli demo --privacy-mode placeholder
 
 # 4. 跑三种脱敏策略（none / blackout / placeholder）的微基准对照实验
 python -m gui_agent.cli eval --modes none,blackout,placeholder
+python -m gui_agent.cli eval --suite benchmark30 --output-dir runs/benchmark30
 
-# 5. 检查后续远程 GPU 服务器的连通性（配置 .env 后使用）
+# 5. 启动只读审计回放与消融对比看板（内置零依赖 HTTP 服务，无需额外装包）
+python -m gui_agent.cli serve-audit --dir runs --port 8765
+
+# 6. 检查后续远程 GPU 服务器的连通性（配置 .env 后使用）
 python -m gui_agent.cli check-remote
 ```
 
