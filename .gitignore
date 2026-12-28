@@ -18,6 +18,7 @@ build/
 runs/
 captures/
 *.png.tmp
+.kaggle_staging/
 
 # OS / Editor
 .DS_Store
