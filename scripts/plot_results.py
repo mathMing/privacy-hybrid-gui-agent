@@ -28,7 +28,7 @@ def _aggregate_mode(rows: list[dict[str, Any]], mode: str) -> dict[str, float]:
     return {
         "exact_copy": 100.0 * sum(r["copy_exact_rate"] for r in sub) / n,
         "leak": 100.0 * sum(r["leakage_rate_to_planner"] for r in sub) / n,
-        "priv_ms": sum(r["avg_privacy_overhead_ms"] for r in sub) / n,
+        "priv_ms": sum(r.get("avg_privacy_overhead_ms", r.get("avg_privacy_ms", 0.0)) for r in sub) / n,
     }
 
 
@@ -42,7 +42,8 @@ def plot_benchmark_figures(
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    rows = json.loads(Path(benchmark_json).read_text(encoding="utf-8"))
+    raw_data = json.loads(Path(benchmark_json).read_text(encoding="utf-8"))
+    rows = raw_data["results"] if isinstance(raw_data, dict) and "results" in raw_data else raw_data
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     generated: list[Path] = []
@@ -59,11 +60,12 @@ def plot_benchmark_figures(
     )
 
     # Figure 1: Privacy mode trade-off (Exact Copy Utility vs PII Leakage)
-    modes = [m for m in ("none", "blackout", "placeholder") if any(r["mode"] == m for r in rows)]
+    preferred = ("none", "blackout", "placeholder", "placeholder_zs", "placeholder_fs")
+    modes = [m for m in preferred if any(r["mode"] == m for r in rows)]
     exact_vals = [_aggregate_mode(rows, m)["exact_copy"] for m in modes]
     leak_vals = [_aggregate_mode(rows, m)["leak"] for m in modes]
 
-    fig, ax = plt.subplots(figsize=(7.2, 4.3))
+    fig, ax = plt.subplots(figsize=(8.2, 4.4))
     x = list(range(len(modes)))
     w = 0.34
     b1 = ax.bar([i - w / 2 for i in x], exact_vals, width=w, color=_C_GREEN, label="Exact Copy Rate (%)")
@@ -89,7 +91,10 @@ def plot_benchmark_figures(
     generated.append(f1)
 
     # Figure 2: Perturbation breakdown in placeholder mode
-    target_mode = "placeholder" if "placeholder" in modes else modes[0]
+    target_mode = (
+        "placeholder_fs" if "placeholder_fs" in modes
+        else ("placeholder" if "placeholder" in modes else modes[0])
+    )
     p_rows = [r for r in rows if r["mode"] == target_mode]
     perts = sorted({p for r in p_rows for p in r.get("perturbations", [])})
     if perts:
