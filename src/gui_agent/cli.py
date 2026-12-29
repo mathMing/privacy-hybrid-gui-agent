@@ -92,6 +92,7 @@ def _cmd_eval(args: argparse.Namespace) -> int:
             domains=domains,
             output_dir=args.output_dir,
             save_screenshots=args.save_screenshots,
+            detector_name=args.detector,
         )
         print(Path(paths["markdown"]).read_text(encoding="utf-8"))
         print(f"Saved: {paths['json']}, {paths['csv']}, {paths['markdown']}")
@@ -198,6 +199,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--suite", choices=["smoke", "benchmark30"], default="smoke")
     p_eval.add_argument("--domains", default="", help="Comma-separated domains: crm,finance,medical")
     p_eval.add_argument("--modes", default="none,blackout,placeholder")
+    p_eval.add_argument("--detector", choices=["regex", "composite_cn"], default="regex")
     p_eval.add_argument("--output-dir", default="runs/eval")
     p_eval.add_argument("--save-screenshots", action="store_true")
     p_eval.set_defaults(func=_cmd_eval)

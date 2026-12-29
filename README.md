@@ -52,6 +52,7 @@
 
 ## 文档导航
 
+- [真实 2026 双模型实测报告与 #4A 消融（v0.3.0）](docs/RESULTS_V03.md)
 - [全链路 Pipeline、三端拓扑、创新点与社区贡献](docs/PIPELINE_AND_RESEARCH.md)
 - [系统架构与实验设计](docs/ARCHITECTURE.md)
 - [GPU 服务器接入模板](scripts/remote_server_template.md)
@@ -72,6 +73,7 @@ python -m gui_agent.cli demo --privacy-mode placeholder
 # 4. 跑三种脱敏策略（none / blackout / placeholder）的微基准对照实验
 python -m gui_agent.cli eval --modes none,blackout,placeholder
 python -m gui_agent.cli eval --suite benchmark30 --output-dir runs/benchmark30
+python -m gui_agent.cli eval --suite benchmark30 --detector composite_cn --modes placeholder --output-dir runs/benchmark30_cn
 
 # 5. 启动只读审计回放与消融对比看板（内置零依赖 HTTP 服务，无需额外装包）
 python -m gui_agent.cli serve-audit --dir runs --port 8765
