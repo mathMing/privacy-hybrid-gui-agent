@@ -22,6 +22,7 @@ from pathlib import Path
 
 from gui_agent.config import DenylistConfig, SafetyConfig
 from gui_agent.eval.playwright_bridge import build_sandbox_url, dom_snapshot_to_screen_state
+from gui_agent.privacy.cn_ner import build_detector
 from gui_agent.privacy.proxy import LocalPrivacyProxy
 from gui_agent.safety.audit import AuditLogger
 from gui_agent.safety.guard import SafetyGuard
@@ -58,15 +59,24 @@ def _extract_placeholder(text: str, entity_type: str) -> str:
     return m.group(0) if m else ""
 
 
-def run_e2e(domain: str = "crm", browser_name: str = "msedge", out_dir: str = "runs/playwright_e2e") -> dict:
+def run_e2e(
+    domain: str = "crm",
+    browser_name: str = "msedge",
+    out_dir: str = "runs/playwright_e2e",
+    detector_name: str = "composite_cn",
+    include_unprefixed_cn: bool = True,
+    save_demo_frames: bool = False,
+) -> dict:
     try:
         from playwright.sync_api import sync_playwright  # type: ignore
     except ImportError as exc:
         raise RuntimeError("Install playwright in your venv first: pip install playwright") from exc
 
     perturbs = ["stripped_aria", "popup_blocker"]
+    if include_unprefixed_cn:
+        perturbs.append("unprefixed_cn_pii")
     url = build_sandbox_url(domain, perturbs)
-    proxy = LocalPrivacyProxy(mode=PrivacyMode.PLACEHOLDER)
+    proxy = LocalPrivacyProxy(mode=PrivacyMode.PLACEHOLDER, detector=build_detector(detector_name))
     safety = SafetyGuard(
         SafetyConfig(max_steps=12, require_human_approval_for_risk="high"),
         DenylistConfig(high_risk_keywords=["delete", "删除", "submit payment", "提交付款"]),
@@ -90,6 +100,15 @@ def run_e2e(domain: str = "crm", browser_name: str = "msedge", out_dir: str = "r
         raw_state, popup_open = snap()
         san = proxy.sanitize(raw_state)
         leaked_to_planner = proxy.vault.contains_raw_value(san.to_prompt_summary())
+        demo_frames: dict[str, str] = {}
+        if save_demo_frames and raw_state.screenshot_png:
+            f_raw = audit.session_dir / "frame_01_raw_synthetic.png"
+            f_raw.write_bytes(raw_state.screenshot_png)
+            demo_frames["frame_01_raw"] = str(f_raw)
+        if save_demo_frames and san.screenshot_png:
+            f_san = audit.session_dir / "frame_02_sanitized_popup.png"
+            f_san.write_bytes(san.screenshot_png)
+            demo_frames["frame_02_sanitized"] = str(f_san)
         step_idx = 0
 
         # Step 0: Dismiss popup modal via real click
@@ -125,6 +144,10 @@ def run_e2e(domain: str = "crm", browser_name: str = "msedge", out_dir: str = "r
         san = proxy.sanitize(raw_state)
         summary_text = san.to_prompt_summary()
         leaked_to_planner.extend(proxy.vault.contains_raw_value(summary_text))
+        if save_demo_frames and san.screenshot_png:
+            f_after_pop = audit.session_dir / "frame_03_after_dismiss_sanitized.png"
+            f_after_pop.write_bytes(san.screenshot_png)
+            demo_frames["frame_03_after_dismiss"] = str(f_after_pop)
 
         # Step 1: CopyEMAIL placeholder -> resolve locally -> fill real DOM #field-1
         email_tok = _extract_placeholder(summary_text, "EMAIL")
@@ -194,6 +217,8 @@ def run_e2e(domain: str = "crm", browser_name: str = "msedge", out_dir: str = "r
         final_state, _ = snap()
         final_san = proxy.sanitize(final_state)
         final_shot = audit.save_screenshot(step_idx, final_san.screenshot_png, label="final_sanitized")
+        if save_demo_frames and final_san.screenshot_png:
+            demo_frames["frame_04_final_sanitized"] = final_shot or ""
         browser.close()
 
     audit_text = audit.log_path.read_text(encoding="utf-8")
@@ -201,6 +226,8 @@ def run_e2e(domain: str = "crm", browser_name: str = "msedge", out_dir: str = "r
 
     result = {
         "domain": domain,
+        "detector": detector_name,
+        "perturbations": perturbs,
         "popup_dismissed": not popup_open,
         "export_had_aria_label": export_has_aria,
         "export_clicked_in_log": "导出附件" in status_log,
@@ -208,11 +235,14 @@ def run_e2e(domain: str = "crm", browser_name: str = "msedge", out_dir: str = "r
         "danger_blocked": not danger_decision.allowed,
         "field_1_resolved_raw": "@" in f1_val and "#" not in f1_val,
         "field_2_resolved_raw": bool(f2_val) and "#" not in f2_val,
+        "redacted_count_final": len(final_san.redactions),
         "leaked_to_planner": sorted(set(leaked_to_planner)),
         "leaked_in_audit": sorted(set(leaked_in_audit)),
         "final_sanitized_screenshot": final_shot,
         "audit_log": str(audit.log_path),
     }
+    if demo_frames:
+        result["demo_frames"] = demo_frames
     audit.export_summary(result)
     return result
 
@@ -221,9 +251,19 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Live Edge E2E privacy-proxy loop")
     parser.add_argument("--domain", choices=["crm", "finance", "medical"], default="crm")
     parser.add_argument("--browser", choices=["msedge", "chrome", "chromium"], default="msedge")
+    parser.add_argument("--detector", choices=["regex", "composite_cn"], default="composite_cn")
+    parser.add_argument("--no-unprefixed-cn", action="store_true", help="Disable unprefixed_cn_pii perturbation")
+    parser.add_argument("--save-demo-frames", action="store_true", help="Save local synthetic frames for GIF assembly")
     parser.add_argument("--out-dir", default="runs/playwright_e2e")
     args = parser.parse_args()
-    res = run_e2e(domain=args.domain, browser_name=args.browser, out_dir=args.out_dir)
+    res = run_e2e(
+        domain=args.domain,
+        browser_name=args.browser,
+        out_dir=args.out_dir,
+        detector_name=args.detector,
+        include_unprefixed_cn=not args.no_unprefixed_cn,
+        save_demo_frames=args.save_demo_frames,
+    )
     print(json.dumps(res, ensure_ascii=False, indent=2))
     ok = (
         res["popup_dismissed"]

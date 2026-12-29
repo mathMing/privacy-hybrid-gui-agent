@@ -3,7 +3,7 @@ dry_run: true
 
 privacy:
   mode: placeholder # none | blackout | placeholder
-  detector: regex # regex | composite (regex + optional ML/OCR adapter)
+  detector: composite_cn # regex | composite_cn (zero-dep CN contextual + regex)
   redact_screenshots: true
   redact_ui_tree: true
   # Deterministic salt prefix per session; actual token IDs come from in-memory Vault

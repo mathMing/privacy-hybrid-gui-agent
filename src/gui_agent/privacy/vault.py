@@ -7,7 +7,9 @@ import re
 import secrets
 
 
-PLACEHOLDER_RE = re.compile(r"\b[A-Z][A-Z0-9_]*#[0-9a-f]{6}\b")
+# Use ASCII-aware boundaries so placeholders embedded inside CJK text (e.g. "患者PERSON_NAME#a1b2c3明日")
+# resolve cleanly, since Python's `\b` treats CJK characters as `\w`.
+PLACEHOLDER_RE = re.compile(r"(?<![A-Za-z0-9_])[A-Z][A-Z0-9_]*#[0-9a-f]{6}(?![0-9a-fA-F])")
 
 
 class PrivacyVault:
