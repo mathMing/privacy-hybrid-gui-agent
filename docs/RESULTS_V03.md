@@ -1,4 +1,7 @@
-# 真实 2026 开源 VLM 实测报告与 `#4A` 消融（v0.3.0）
+# 真实 2026 开源 VLM 实测报告与 `#4A` 消融（v0.3.0 历史快照）
+
+> [!NOTE]
+> 本文档为 `v0.3.0` 阶段快照；完整 `v1.0.0` 成品报告、真实 Edge 三领域 E2E、演示 GIF 与答辩大纲请查阅 [`FINAL_REPORT.md`](FINAL_REPORT.md) 与 [`DEFENSE_SLIDES.md`](DEFENSE_SLIDES.md)。
 
 > 本报告第 1–3 节只记录**真实 GPU 推理结果**（无 Mock），测试数据为 100% 虚构合成场景（`@example.invalid`），覆盖 `crm` / `finance` / `medical` 三领域 × 4 类扰动（`12` 题/模式 × `4` 模式 = `48` 回合/模型，共 `96` 真实回合）。第 4 节为本地零 GPU `#4A` 中文上下文 PII 检测器在 `benchmark30` 与独立留出小样本集上的前后消融。
 

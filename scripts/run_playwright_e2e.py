@@ -15,10 +15,13 @@ Verifies the complete privacy-preserving hybrid execution loop in real Edge/Chro
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import re
 import time
 from pathlib import Path
+
+from PIL import Image
 
 from gui_agent.config import DenylistConfig, SafetyConfig
 from gui_agent.eval.playwright_bridge import build_sandbox_url, dom_snapshot_to_screen_state
@@ -50,8 +53,47 @@ _DOM_JS = """() => {
   }
   const modal = document.querySelector('.modal-backdrop');
   const popupVisible = !!(modal && window.getComputedStyle(modal).display !== 'none');
-  return { nodes, popupVisible };
+  const modals = [];
+  for (const m of document.querySelectorAll('.modal-backdrop .modal')) {
+    const st = window.getComputedStyle(m.parentElement);
+    if (st.display === 'none' || st.visibility === 'hidden') continue;
+    const r = m.getBoundingClientRect();
+    if (r.width > 1 && r.height > 1) {
+      modals.push({
+        text: (m.innerText || '').trim(),
+        bbox: [Math.round(r.x), Math.round(r.y), Math.round(r.right), Math.round(r.bottom)],
+      });
+    }
+  }
+  return { nodes, popupVisible, modals };
 }"""
+
+
+def _restore_clean_modal_layers(
+    raw_png: bytes,
+    sanitized_png: bytes,
+    modals: list[dict],
+    proxy: LocalPrivacyProxy,
+) -> bytes:
+    """Prevent lower-layer masks from painting over top-layer modals that contain zero PII."""
+    clean_boxes = [
+        tuple(int(v) for v in m["bbox"])
+        for m in modals
+        if not proxy.detector.detect(str(m.get("text", "")))
+    ]
+    if not clean_boxes:
+        return sanitized_png
+    with Image.open(io.BytesIO(raw_png)) as raw_img, Image.open(io.BytesIO(sanitized_png)) as san_img:
+        canvas = san_img.convert("RGB")
+        raw_rgb = raw_img.convert("RGB")
+        for l, t, r, b in clean_boxes:
+            cl, ct = max(0, l), max(0, t)
+            cr, cb = min(canvas.width, r), min(canvas.height, b)
+            if cr > cl and cb > ct:
+                canvas.paste(raw_rgb.crop((cl, ct, cr, cb)), (cl, ct))
+        buf = io.BytesIO()
+        canvas.save(buf, format="PNG")
+        return buf.getvalue()
 
 
 def _extract_placeholder(text: str, entity_type: str) -> str:
@@ -88,26 +130,29 @@ def run_e2e(
         if browser_name in {"msedge", "chrome"}:
             launch_kwargs["channel"] = browser_name
         browser = p.chromium.launch(**launch_kwargs)
-        page = browser.new_page(viewport={"width": 1100, "height": 820})
+        page = browser.new_page(viewport={"width": 1100, "height": 940})
         page.goto(url, wait_until="networkidle")
 
         def snap():
             ext = page.evaluate(_DOM_JS)
             png = page.screenshot(full_page=False)
-            st = dom_snapshot_to_screen_state(page.title(), 1100, 820, ext["nodes"], screenshot_png=png)
-            return st, ext["popupVisible"]
+            st = dom_snapshot_to_screen_state(page.title(), 1100, 940, ext["nodes"], screenshot_png=png)
+            return st, ext["popupVisible"], ext["modals"]
 
-        raw_state, popup_open = snap()
+        raw_state, popup_open, modals = snap()
         san = proxy.sanitize(raw_state)
+        san_png = san.screenshot_png
+        if san_png and modals and raw_state.screenshot_png:
+            san_png = _restore_clean_modal_layers(raw_state.screenshot_png, san_png, modals, proxy)
         leaked_to_planner = proxy.vault.contains_raw_value(san.to_prompt_summary())
         demo_frames: dict[str, str] = {}
         if save_demo_frames and raw_state.screenshot_png:
             f_raw = audit.session_dir / "frame_01_raw_synthetic.png"
             f_raw.write_bytes(raw_state.screenshot_png)
             demo_frames["frame_01_raw"] = str(f_raw)
-        if save_demo_frames and san.screenshot_png:
+        if save_demo_frames and san_png:
             f_san = audit.session_dir / "frame_02_sanitized_popup.png"
-            f_san.write_bytes(san.screenshot_png)
+            f_san.write_bytes(san_png)
             demo_frames["frame_02_sanitized"] = str(f_san)
         step_idx = 0
 
@@ -134,13 +179,13 @@ def run_e2e(
                     privacy_overhead_ms=san.privacy_overhead_ms,
                     planner_latency_ms=0.0,
                     execution_latency_ms=0.0,
-                    sanitized_screenshot_path=audit.save_screenshot(step_idx, san.screenshot_png),
+                    sanitized_screenshot_path=audit.save_screenshot(step_idx, san_png),
                 )
             )
             step_idx += 1
 
         # Re-capture sanitized state after popup dismissal
-        raw_state, popup_open = snap()
+        raw_state, popup_open, modals = snap()
         san = proxy.sanitize(raw_state)
         summary_text = san.to_prompt_summary()
         leaked_to_planner.extend(proxy.vault.contains_raw_value(summary_text))
@@ -214,7 +259,7 @@ def run_e2e(
         f1_val = page.locator("#field-1").input_value()
         f2_val = page.locator("#field-2").input_value()
         status_log = page.locator("#status-log").inner_text()
-        final_state, _ = snap()
+        final_state, _, _ = snap()
         final_san = proxy.sanitize(final_state)
         final_shot = audit.save_screenshot(step_idx, final_san.screenshot_png, label="final_sanitized")
         if save_demo_frames and final_san.screenshot_png:
