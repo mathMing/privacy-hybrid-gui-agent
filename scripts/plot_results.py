@@ -163,6 +163,174 @@ def plot_fidelity_figure(live_json: str | Path, out_dir: str | Path) -> Path:
     return f3
 
 
+def _mode_metric(rows: list[dict[str, Any]], mode: str, key: str) -> float:
+    sub = [r for r in rows if r["mode"] == mode]
+    if not sub:
+        return 0.0
+    total = sum((1.0 if r.get(key) else 0.0) if isinstance(r.get(key), bool) else float(r.get(key, 0.0)) for r in sub)
+    return 100.0 * total / len(sub)
+
+
+def plot_multimodel_comparison(
+    model_specs: list[tuple[str, str | Path]],
+    out_path: str | Path,
+    modes: tuple[str, ...] = ("none", "blackout", "placeholder_fs"),
+    title: str = "2026 Open-Weight VLMs on Privacy-Preserving GUI Benchmark (Kaggle T4x2, composite_cn, Strict Export)",
+) -> Path:
+    """Plot side-by-side Completion, Exact Copy, and Leakage across multiple real VLM evaluations."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    loaded: list[tuple[str, list[dict[str, Any]]]] = []
+    for label, path in model_specs:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        rows = raw["results"] if isinstance(raw, dict) and "results" in raw else raw
+        loaded.append((label, rows))
+
+    plt.rcParams.update(
+        {
+            "font.size": 10,
+            "axes.spines.top": False,
+            "axes.spines.right": False,
+            "axes.grid": True,
+            "grid.alpha": 0.25,
+            "grid.linestyle": "--",
+        }
+    )
+    palette = [_C_BLUE, _C_GREEN, _C_ORANGE, _C_PURPLE]
+    n_models = len(loaded)
+    total_w = 0.78
+    bar_w = total_w / max(1, n_models)
+    x = list(range(len(modes)))
+    mode_labels = [
+        "ph_fs" if m == "placeholder_fs" else ("ph_zs" if m == "placeholder_zs" else m)
+        for m in modes
+    ]
+
+    fig, axes = plt.subplots(1, 3, figsize=(13.6, 4.6))
+    panels = (
+        (axes[0], "completed", "Task Completion Rate (%)"),
+        (axes[1], "copy_exact_rate", "Exact Copy Rate (%)"),
+        (axes[2], "leakage_rate_to_planner", "Planner PII Leakage (%)"),
+    )
+    for ax, key, ptitle in panels:
+        for idx, (label, rows) in enumerate(loaded):
+            offset = -total_w / 2 + bar_w * (idx + 0.5)
+            vals = [_mode_metric(rows, m, key) for m in modes]
+            bars = ax.bar(
+                [i + offset for i in x],
+                vals,
+                width=bar_w * 0.90,
+                color=palette[idx % len(palette)],
+                label=label,
+            )
+            for bar in bars:
+                h = bar.get_height()
+                ax.text(
+                    bar.get_x() + bar.get_width() / 2,
+                    h + 1.8,
+                    f"{h:.1f}",
+                    ha="center",
+                    va="bottom",
+                    fontsize=7.3,
+                )
+        ax.set_xticks(x)
+        ax.set_xticklabels(mode_labels)
+        ax.set_ylim(0, 120)
+        ax.set_ylabel("Percentage (%)")
+        ax.set_title(ptitle, fontsize=10.5)
+
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.985), ncol=min(3, n_models), frameon=False)
+    fig.suptitle(title, y=1.06, fontsize=11.5)
+    fig.tight_layout()
+    out = Path(out_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, dpi=220, bbox_inches="tight")
+    plt.close(fig)
+    return out
+
+
+def plot_detector_ablation(
+    regex_bench_json: str | Path,
+    cn_bench_json: str | Path,
+    real_regex_json: str | Path,
+    real_cn_json: str | Path,
+    out_path: str | Path,
+) -> Path:
+    """Compare baseline `regex` vs `#4A composite_cn` planner PII leakage across mock & real GPU runs."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    def _leak_mean(rows: list[dict[str, Any]], mode: str, pert: str | None = None) -> float:
+        sub = [r for r in rows if r["mode"] == mode and (pert is None or pert in r.get("perturbations", []))]
+        return 100.0 * sum(r["leakage_rate_to_planner"] for r in sub) / len(sub) if sub else 0.0
+
+    def _load(p: str | Path) -> list[dict[str, Any]]:
+        d = json.loads(Path(p).read_text(encoding="utf-8"))
+        return d["results"] if isinstance(d, dict) and "results" in d else d
+
+    rb = _load(regex_bench_json)
+    cb = _load(cn_bench_json)
+    rr = _load(real_regex_json)
+    rc = _load(real_cn_json)
+
+    cats = [
+        "benchmark30\n(overall)",
+        "benchmark30\n(unprefixed CN)",
+        "Real GPU VLM\n(overall)",
+        "Real GPU VLM\n(unprefixed CN)",
+    ]
+    rx_vals = [
+        _leak_mean(rb, "placeholder"),
+        _leak_mean(rb, "placeholder", "unprefixed_cn_pii"),
+        _leak_mean(rr, "placeholder_fs"),
+        _leak_mean(rr, "placeholder_fs", "unprefixed_cn_pii"),
+    ]
+    cn_vals = [
+        _leak_mean(cb, "placeholder"),
+        _leak_mean(cb, "placeholder", "unprefixed_cn_pii"),
+        _leak_mean(rc, "placeholder_fs"),
+        _leak_mean(rc, "placeholder_fs", "unprefixed_cn_pii"),
+    ]
+
+    plt.rcParams.update(
+        {
+            "font.size": 10,
+            "axes.spines.top": False,
+            "axes.spines.right": False,
+            "axes.grid": True,
+            "grid.alpha": 0.25,
+            "grid.linestyle": "--",
+        }
+    )
+    fig, ax = plt.subplots(figsize=(9.0, 4.4))
+    x = list(range(len(cats)))
+    w = 0.34
+    b1 = ax.bar([i - w / 2 for i in x], rx_vals, width=w, color=_C_ORANGE, label="Baseline: regex")
+    b2 = ax.bar([i + w / 2 for i in x], cn_vals, width=w, color=_C_GREEN, label="#4A: composite_cn (+3.5 ms CPU)")
+    for bars in (b1, b2):
+        for bar in bars:
+            h = bar.get_height()
+            ax.text(bar.get_x() + bar.get_width() / 2, h + 0.7, f"{h:.2f}%", ha="center", va="bottom", fontsize=8.5)
+    ax.set_xticks(x)
+    ax.set_xticklabels(cats)
+    ax.set_ylim(0, max(28.0, max(rx_vals + cn_vals) + 6.0))
+    ax.set_ylabel("Planner PII Leakage Rate (%)")
+    ax.set_title("#4A Chinese Contextual Detector Ablation: Eliminating Residual PII Leakage", pad=26, fontsize=11.5)
+    ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.005), ncol=2)
+    fig.tight_layout()
+    out = Path(out_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, dpi=220, bbox_inches="tight")
+    plt.close(fig)
+    return out
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate benchmark & fidelity charts")
     parser.add_argument("--benchmark-json", default="runs/benchmark30/benchmark_results.json")
