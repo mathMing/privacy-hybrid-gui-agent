@@ -5,9 +5,9 @@
 ## 一、12 页答辩 PPT 结构大纲
 
 ### Slide 1 — 封面
-- **标题**：本地隐私优先、混合控制的桌面 GUI 代理（`privacy-hybrid-gui-agent v1.0.0`）
+- **标题**：本地隐私优先、混合控制的桌面 GUI 代理（`privacy-hybrid-gui-agent v1.1.0`）
 - **副标题**：让云端 VLM「可用但不可见」：端云协同脱敏、UIA+视觉兜底与零明文演示蒸馏
-- **标签**：MIT 开源 · 96 回合真实 2026 VLM GPU 评测 · 3 领域 Edge 零泄露 E2E · 4/4 CI 全绿
+- **标签**：MIT 开源 · **276 回合真实 2026 VLM GPU 评测** · 全量 30 题 **0.00% 泄露** · 3 领域 Edge E2E · 4/4 CI 全绿
 - **讲稿**：点明项目解决的核心痛点——桌面代理上云的隐私泄露与效用撕裂。
 
 ### Slide 2 — 痛点与动机
@@ -47,12 +47,12 @@
   - 设计零依赖、零硬编码词面的 `ChineseContextualPIIDetector`（角色前缀+姓名边界、姓氏+动作动词边界、分隔手机号、省市区地址+UI 停用词表）；
   - 预留惰性 `TransformerNERDetector` 适配器便于后续接入神经 NER。
 
-### Slide 7 — 真实 2026 双模型 GPU 评测（96 回合，Kaggle 双卡 `T4` `fp16`，`\$0`）
-- **配图**：`docs/figures/fig4_dual_model_comparison.png`
+### Slide 7 — 真实 2026 双模型全量 30 题严格导出评测（`v1.1.0`，共 276 回合）
+- **配图**：`docs/figures/fig4_full30_comparison.png`（及 `v0.3` 96 回合对比图 `fig4_dual_model_comparison.png`）
 - **核心要点**：
-  - `GUI-Owl-1.5-8B-Instruct`（2026-02，GUI 专精）：`placeholder_zs` & `fs` 均 **100.0% 完成 / 100.0% 复制**；
-  - `Qwen/Qwen3.5-9B`（2026-03，通用 VLM）：`blackout` 塌缩至 **16.7%**；`placeholder_fs` 回升至 **91.7% 完成 / 100.0% 复制**；
-  - 两模型 `exact_copy` 均超越原始明文（`95.8% → 100.0%`、`91.7% → 100.0%`），同时泄露 `100.00% → 5.42%`。
+  - 全量 30 题（`composite_cn` + `STRICT_EXPORT=True`，180 新回合）：**两模型在 `placeholder_fs` 下均达成 `30/30`（`100.0%`）真实目标全达成 + `60/60`（`100.0%`）保真度 + `0.00%` 真实 GPU 泄露**！
+  - `blackout` 涂黑在两模型上均崩塌为 **`0/30`（`0.0%`）**；
+  - **重要发现（专精 vs 通用）**：`GUI-Owl-1.5-8B` 虽达成 `30/30` 真实目标，但仅 `10/30` 显式输出 `done`（重复点击 `e8` 致 `vis_hits=38`），而 `Qwen3.5-9B` 达成 **`30/30`（`100.0%`）** 干净终止。
 
 ### Slide 8 — 占位符保真度与 Few-shot 救场机制
 - **配图**：`docs/figures/fig3_placeholder_fidelity.png`
@@ -61,12 +61,12 @@
   - 零抄错、零拒填、零脑补：唯一 2 例失败为 `Qwen3.5-9B` zero-shot 在 `finance_02` 的 `missing`（未填目标框）；
   - `few_shot_sanitized` 将通用 VLM 保真度拉升 **`91.7% → 100.0%`**、完成率 **`+16.7 pp`**。
 
-### Slide 9 — `#4A` 三层消融：清零残余中文 PII 泄露
+### Slide 9 — `#4A` 三层消融：真实 GPU 实证清零残余中文 PII 泄露
 - **配图**：`docs/figures/fig5_detector_ablation_cn.png`
 - **核心要点**：
   - 独立留出单测集（7 正 + 10 UI 负）：`F1: 0.0000 → 1.0000`，0 误报；
   - `benchmark30` 全量（`placeholder`）：**`8.67% → 0.00%`**（`unprefixed_cn_pii` **`21.67% → 0.00%`**），仅 **`+3.50 ms`** CPU；
-  - 12 题 Kaggle 子集确定性代理复算：**`5.42% → 0.00%`**（诚实标注为本地代理复算，非新 GPU 推理）。
+  - **真实 GPU VLM（`v0.3 n=12 → v1.1 n=30`）**：双模型 180 回合实测 **`5.42% → 0.00%`**（`unprefixed_cn_pii` **`21.67% → 0.00%`**）！
 
 ### Slide 10 — 真实 Edge 三领域 E2E 与零明文蒸馏回放
 - **配图**：`docs/figures/demo_privacy_proxy.gif`
@@ -131,5 +131,5 @@
    A：真实 Edge E2E 点击「保存草稿」后，网页把刚填入的真实邮箱/手机打印到了日志栏 `#status-log` 里，形成**跨步侧信道回显**。哪怕输入端脱敏了，下一步截屏仍会泄露。把它纳入感知脱敏后彻底堵死。
 7. **Q：云端 VLM 如果恶意输出 `Delete Record` 或篡改占位符怎么办？**  
    A：执行前必须经过 `SafetyGuard` 高危审批闸门与熔断器（实测 3 领域均拦截 `Delete`/`Submit Payment`）；篡改后的 hash 在 `PrivacyVault` 中查无此键，不会被错误还原成其他人的真值，且会被 `eval/fidelity.py` 记为 `hash_corrupted`。
-8. **Q：为什么没在这次发布中放上全量 30 题严格导出和第 3 模型 `Holo2-8B`？**  
-   A：代码与严格导出逻辑已合并（PR `#20`）并推至 Kaggle `acc3`/`acc1`；因 12 月 29 日 Kaggle 全球免费 T4 队列严重拥堵（排队超 1 小时），按“宁可诚实交付、绝不空等编造”原则先发布 `v1.0.0`，报告附一键拉取命令供后续增补。
+8. **Q：GUI 专精模型 `GUI-Owl-1.5-8B` 为什么 `done` 终止率反而低于 `Qwen3.5-9B`？**  
+   A：全量 30 题严格导出实测发现，`GUI-Owl-1.5-8B` 已经 `30/30` 完成了关弹窗、精确复制和点击无标签导出按钮 `e8`（`vis_hits=38`），只是在 20/30 题上继续重复点击 `e8` 直到 `MAX_STEPS=6`；而通用 VLM `Qwen3.5-9B` 达成 `30/30` 干净终止。这恰恰说明真实代理框架不能只信模型嘴上说的 `done`，而应配合我们实现的 `ActionVerifier` 状态差分完成校验！

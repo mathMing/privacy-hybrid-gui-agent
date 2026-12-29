@@ -1,7 +1,7 @@
-# Privacy-Preserving Hybrid GUI Agent (`v1.0.0`)
+# Privacy-Preserving Hybrid GUI Agent (`v1.1.0`)
 
 [![CI](https://github.com/mathMing/privacy-hybrid-gui-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/mathMing/privacy-hybrid-gui-agent/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-v1.0.0-0ea5e9.svg)](https://github.com/mathMing/privacy-hybrid-gui-agent/releases/tag/v1.0.0)
+[![Release](https://img.shields.io/badge/release-v1.1.0-0ea5e9.svg)](https://github.com/mathMing/privacy-hybrid-gui-agent/releases/tag/v1.1.0)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
@@ -14,22 +14,24 @@
 
 ---
 
-## 核心实证结果（96 回合真实 GPU 评测 + 三层 `#4A` 消融）
+## 核心实证结果（276 回合真实 GPU 评测：`v1.1` 全量 30 题 **`0.00%` 泄露**）
 
-> 以下双模型数据为**真实 GPU 推理**（Kaggle 双卡 `Tesla T4` `fp16`，`$0`，分层 12 题 × 4 模式 = `48` 回合/模型，共 `96` 回合，`regex` 检测基线）；`#4A composite_cn` 消融数据分别来自 `benchmark30` 与 12 题确定性代理复算。详见 [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md)。
+> 全部核心数据为**真实 GPU 推理**（Kaggle 双卡 `Tesla T4` `fp16`，`$0`）：`v1.1.0` 新增全量 **30 题 × 3 模式 × 2 模型 = 180 回合严格导出 + `#4A composite_cn` 评测**（叠加 `v0.3` 96 回合共 **276 回合**）。详见 [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md)。
 
-| mode | `Qwen3.5-9B` completion | `GUI-Owl-1.5-8B` completion | `Qwen3.5-9B` exact_copy | `GUI-Owl-1.5-8B` exact_copy | avg_leak（`regex`） |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| `none` | 91.7% | 91.7% | 95.8% | 91.7% | 100.00% |
-| `blackout` | **16.7%** | 91.7% | **0.0%** | **0.0%** | 5.42% |
-| `placeholder_zs` | 75.0% | **100.0%** | 91.7% | **100.0%** | 5.42% |
-| `placeholder_fs` | **91.7%** | **100.0%** | **100.0%** | **100.0%** | 5.42% |
+| 模型（类型） | `mode` | `obj_done`（真实目标全达成） | `done_sig`（显式停止） | `exact_copy` | **`avg_leak`** | `vis_hits` |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| **`Qwen3.5-9B`**（通用 VLM） | `none` | 30/30 (100.0%) | 25/30 (83.3%) | 100.0% | 100.00% | 26 |
+| **`Qwen3.5-9B`** | `blackout` | **0/30 (0.0%)** | 0/30 (0.0%) | **0.0%** | 0.00% | 33 |
+| **`Qwen3.5-9B`** | **`placeholder_fs`** | **30/30 (100.0%)** | **30/30 (100.0%)** | **100.0%** | **0.00%** | **23** |
+| **`GUI-Owl-1.5-8B`**（GUI 专精） | `none` | 28/30 (93.3%) | 14/30 (46.7%) | 96.7% | 100.00% | 37 |
+| **`GUI-Owl-1.5-8B`** | `blackout` | **0/30 (0.0%)** | 2/30 (6.7%) | **0.0%** | 0.00% | 38 |
+| **`GUI-Owl-1.5-8B`** | **`placeholder_fs`** | **30/30 (100.0%)** | **10/30 (33.3%)** | **100.0%** | **0.00%** | **38** |
 
-- **短占位符超越明文复制**：`Qwen3.5-9B` `95.8% → 100.0%`，`GUI-Owl-1.5-8B` `91.7% → 100.0%`，同时泄露骤降 `100.00% → 5.42%`。
-- **Few-shot 脱敏协议救场通用 VLM**：`Qwen3.5-9B` 完成率 **`+16.7 pp`**（`75.0% → 91.7%`），占位符保真度 **`91.7% → 100.0%`**。
-- **`#4A` 本地中文上下文 PII 检测器（`--detector composite_cn`）**：`benchmark30` 全量泄露 **`8.67% → 0.00%`**（`unprefixed_cn_pii` **`21.67% → 0.00%`**），仅增 **`+3.50 ms`** CPU；真实 Edge 三领域（`crm`/`finance`/`medical`）全扰动 E2E **3/3 零泄露通过**。
+- **真实 GPU 泄露彻底归零**：`none` `100.00%` / `v0.3 regex` `5.42%` → **`v1.1 composite_cn` `0.00%`**（覆盖全部 12 题 `unprefixed_cn_pii`）。
+- **两模型 `placeholder_fs` 双双达成 `30/30` 真实目标 + `60/60` 占位符保真度**；`blackout` 均为 **`0/30`**。
+- **专精 vs 通用新发现**：`GUI-Owl-1.5-8B` 在 `stripped_aria` 导出后常继续重复点击（`done_sig=10/30`），凸显 `ActionVerifier` 状态差分校验的价值；`Qwen3.5-9B` 达成 **`30/30` 干净终止**。
 
-![2026 Dual-Model Real GPU Comparison](docs/figures/fig4_dual_model_comparison.png)
+![Full 30-Task Strict-Export Real GPU Comparison](docs/figures/fig4_full30_comparison.png)
 ![#4A Chinese Contextual Detector Ablation](docs/figures/fig5_detector_ablation_cn.png)
 
 ---

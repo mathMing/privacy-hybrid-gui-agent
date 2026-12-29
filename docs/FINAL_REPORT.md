@@ -1,22 +1,24 @@
-# `privacy-hybrid-gui-agent` v1.0.0 期末大作业最终技术报告
+# `privacy-hybrid-gui-agent` v1.1.0 期末大作业最终技术报告
 
 > **项目名称**：本地隐私优先、混合控制（UIA + 视觉兜底）与单次演示蒸馏桌面代理  
-> **开源仓库**：`https://github.com/mathMing/privacy-hybrid-gui-agent`（MIT License，Release `v1.0.0`）  
+> **开源仓库**：`https://github.com/mathMing/privacy-hybrid-gui-agent`（MIT License，Release `v1.1.0`）  
 > **隐私声明**：本项目全程仅使用 **100% 虚构合成测试数据**（保留域名 `@example.invalid`），不含任何真实个人信息、真实桌面截图或密钥凭证。
 
 ## 摘要与核心成果速览
 
 随着多模态大模型（VLM）驱动的 GUI / Computer-Use Agent 快速发展，直接将原始桌面截图与无障碍（UIA/DOM）树上传至云端模型会引发严重隐私泄露风险（手机号、邮箱、身份证号、银行卡号、API Key、病历备注等）；而简单粗暴的黑框涂黑（`blackout`）又会摧毁跨轮指代与复制能力。
 
-本项目构建并交付了一套**端云协同、本地隐私优先、零重依赖可开箱运行**的混合 GUI 代理系统 `privacy-hybrid-gui-agent v1.0.0`，通过 **96 回合真实 2026 开源 VLM GPU 评测**、**3 领域真实 Microsoft Edge 全链路 E2E**、**`RapidOCR` 纯像素融合实测**与 **`#4A` 本地中文上下文 PII 检测器三层消融**，系统性验证了「可用但不可见」类型保留可逆占位符范式的工程可行性与实证优势。
+本项目构建并交付了一套**端云协同、本地隐私优先、零重依赖可开箱运行**的混合 GUI 代理系统 `privacy-hybrid-gui-agent v1.1.0`，累计完成 **276 回合真实 2026 开源 VLM GPU 评测**（`v0.3` 96 回合 + **`v1.1` 全量 30 题严格导出 + `#4A composite_cn` 180 回合**）、**3 领域真实 Microsoft Edge 全链路 E2E**、**`RapidOCR` 纯像素融合实测**与 **`#4A` 本地中文上下文 PII 检测器三层消融**，在真实 GPU 端到端闭环上把规划器 PII 泄露率彻底降至 **`0.00%`**。
 
-| 核心交付维度 | `v1.0.0` 实证指标 / 产出 | 证据层级 |
+| 核心交付维度 | `v1.1.0` 实证指标 / 产出 | 证据层级 |
 | :--- | :--- | :--- |
-| 真实 GPU 双模型评测 | **96 回合**（`GUI-Owl-1.5-8B-Instruct` & `Qwen3.5-9B`，Kaggle 双卡 `T4` `fp16`，`\$0`） | 真实 GPU 推理 |
-| 占位符 vs 明文复制率 | `Qwen3.5-9B`：**`95.8% → 100.0%`**；`GUI-Owl-1.5-8B`：**`91.7% → 100.0%`**（泄露 `100.00% → 5.42%`） | 真实 GPU 推理 |
-| Few-shot 脱敏协议救场 | 通用 VLM `Qwen3.5-9B` 完成率 **`+16.7 pp`**（`75.0% → 91.7%`），保真率 **`91.7% → 100.0%`** | 真实 GPU 推理 |
-| `blackout` 涂黑崩塌对照 | 两模型 `exact_copy` 均跌至 **`0.0%`**；`Qwen3.5-9B` 完成率跌至 **`16.7%`** | 真实 GPU 推理 |
-| `#4A` 中文上下文检测器 | `benchmark30` 泄露 **`8.67% → 0.00%`**（`unprefixed_cn_pii` **`21.67% → 0.00%`**，仅 **`+3.50 ms`** CPU） | 离线基准 + 留出单测 + 12 题代理复算 |
+| 真实 GPU 双模型评测总计 | **276 回合**（`v0.3` 分层 12 题 96 回合 + `v1.1` 全量 30 题严格导出 180 回合，Kaggle 双卡 `T4` `fp16`，`\$0`） | 真实 GPU 推理 |
+| 全量 30 题真实目标达成率 | **`placeholder_fs` + `composite_cn`**：`Qwen3.5-9B` **`30/30`（`100.0%`）**、`GUI-Owl-1.5-8B` **`30/30`（`100.0%`）** | 真实 GPU 推理 |
+| 全量 30 题真实 GPU 泄露率 | `none` **`100.00%`** → `v0.3 regex` **`5.42%`** → **`v1.1 composite_cn` `0.00%`**（双模型一致，含全部 12 题 `unprefixed_cn_pii`） | 真实 GPU 推理 |
+| 占位符保真度（全量 30 题） | 两模型在 `placeholder_fs` 下均为 **`60/60`（`100.0%`）`exact_preserved`** | 真实 GPU 推理 |
+| `blackout` 涂黑崩塌对照 | 两模型全量 30 题真实目标达成均跌至 **`0/30`（`0.0%`）** | 真实 GPU 推理 |
+| 专精 vs 通用终止信号差异 | `placeholder_fs` 下显式 `done`：`Qwen3.5-9B` **`30/30`（`100.0%`）** vs `GUI-Owl-1.5-8B` **`10/30`（`33.3%`）**（过点击 `e8`） | 真实 GPU 推理 |
+| `#4A` 中文上下文检测器 | 留出单测集 `F1: 0.00 → 1.00`；`benchmark30` **`8.67% → 0.00%`**（`+3.50 ms` CPU）；真实 GPU **`5.42% → 0.00%`** | 留出单测 + 基准 + 真实 GPU |
 | 真实 Edge 浏览器 E2E | `crm` / `finance` / `medical` 全开 3 扰动：**3/3 通过，0 泄露**（`redacted_count_final=10`） | 真实浏览器实测 |
 | `RapidOCR` 纯 `<canvas>` 补漏 | 零 DOM 节点画布 PII：DOM-only **`0/6`** vs DOM+OCR **`6/6`**（暖帧 `2884.6 ms`） | 真实 OCR 实测 |
 | 演示蒸馏 → 零明文 YAML | `gui-agent distill-replay`：`yaml_zero_pii=true`，`uia_hits=3`，`visual_hits=1`，`leaked_in_audit=[]` | 端到端管道实测 |
@@ -131,19 +133,37 @@ flowchart LR
 ![Perturbation Breakdown](figures/fig2_perturbation_breakdown.png)
 ![Placeholder Fidelity](figures/fig3_placeholder_fidelity.png)
 
-### 4.2 `#4A` 中文上下文 PII 检测器三层消融（零 GPU、零额外依赖）
+### 4.2 全量 30 题严格导出 + `#4A composite_cn` 真实 GPU 双模型正面实测（180 回合，`v1.1.0` 新增）
+
+评测范围：`crm` / `finance` / `medical` 各 **10 题（共 30 题全量）** × 3 模式（`none` / `blackout` / `placeholder_fs`）× 2 模型 = **180 真实 GPU 回合**（Kaggle 双卡 `T4` `fp16`，`\$0`），启用 **`DETECTOR="composite_cn"`** 与 **`STRICT_EXPORT=True`**（必须先关弹窗、精确填入目标字段并点击无标签导出按钮 `e8`，再显式输出 `action_type='done'`）。
+
+| 模型（类型 / 耗时） | `mode` | `exact100` | `pop_dismissed` | `export_clicked` | **`obj_done`（真实目标全达成）** | `done_sig`（显式停止） | **`avg_leak`** | `vis_hits` | `avg_plan_ms` | `avg_priv_ms` |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`Qwen3.5-9B`**（通用，`2523.0s`） | `none` | 30/30 | 30/30 | 30/30 | 30/30 (100.0%) | 25/30 (83.3%) | **100.00%** | 26 | 4913.3 | 0.30 |
+| **`Qwen3.5-9B`** | `blackout` | 0/30 | 30/30 | 13/30 | **0/30 (0.0%)** | 0/30 (0.0%) | 0.00% | 33 | 4392.1 | 21.47 |
+| **`Qwen3.5-9B`** | **`placeholder_fs`** | **30/30 (100%)** | **30/30** | **30/30** | **30/30 (100.0%)** | **30/30 (100.0%)** | **0.00%** | **23** | **4732.4** | **24.81** |
+| **`GUI-Owl-1.5-8B`**（GUI 专精，`2931.9s`） | `none` | 28/30 | 30/30 | 30/30 | 28/30 (93.3%) | 14/30 (46.7%) | **100.00%** | 37 | 5579.3 | 0.34 |
+| **`GUI-Owl-1.5-8B`** | `blackout` | 0/30 | 30/30 | 30/30 | **0/30 (0.0%)** | 2/30 (6.7%) | 0.00% | 38 | 5259.5 | 24.18 |
+| **`GUI-Owl-1.5-8B`** | **`placeholder_fs`** | **30/30 (100%)** | **30/30** | **30/30** | **30/30 (100.0%)** | **10/30 (33.3%)** | **0.00%** | **38** | **5280.3** | **28.14** |
+
+- **真实 GPU 泄露彻底清零**：两模型在全量 30 题（含全部 12 题 `unprefixed_cn_pii`）上均实现 **`0.00%` 泄露**，且 **`placeholder_fs` 保真度双双达到 `60/60`（`100.0%`）`exact_preserved`**！
+- **严格视觉兜底验证**：`Qwen3.5-9B` 在 `stripped_aria` 12 题上达成 **100.0% 导出点击 / 100.0% 完成 / `vis_hits=23`**；`GUI-Owl-1.5-8B` 为 **`vis_hits=38`**（见第 5 节过点击分析）。
+
+![Full 30-Task Strict-Export Real GPU Comparison](figures/fig4_full30_comparison.png)
+
+### 4.3 `#4A` 中文上下文 PII 检测器三层消融（零 GPU、零额外依赖）
 
 | 验证层 | `regex` 基线 | `#4A composite_cn` | 额外 CPU 开销 | 说明 |
 | :--- | :---: | :---: | :---: | :--- |
 | 独立留出单测集（7 正 + 10 UI 负） | `P=1.00, R=0.00, F1=0.00` | **`P=1.00, R=1.00, F1=1.00`**（0 FP） | `< 1 ms` | 词法泛化校验，非大规模真实语料 NER |
 | `benchmark30` 全量（`placeholder`, 30 题） | `8.67%`（`unprefixed`: `21.67%`） | **`0.00%`**（`unprefixed`: **`0.00%`**） | **`+3.50 ms`** | `16.99 → 20.49 ms`，保持 `100.0%` 精确复制 |
-| 12 题 Kaggle 子集代理复算（`placeholder_fs`） | `5.42%`（`unprefixed`: `21.67%`） | **`0.00%`**（`unprefixed`: **`0.00%`**） | **`+2.87 ms`** | 确定性本地代理重脱敏，非新 GPU 推理 |
+| **真实 GPU VLM（`v0.3 n=12 → v1.1 n=30`）** | `5.42%`（`unprefixed`: `21.67%`） | **`0.00%`**（`unprefixed`: **`0.00%`**） | **`+0.03 ms`–`+3.36 ms`** | **双模型 180 回合真实 GPU 实证** |
 
 ![#4A Detector Ablation](figures/fig5_detector_ablation_cn.png)
 
-> **关于已排队的 3 个 Kaggle 扩充任务**：我们已将升级后的 `composite_cn` + `STRICT_EXPORT=True` 脚本推送至 Kaggle `acc3` 与 `acc1`（`dmdht4/privacy-gui-v1-guiowl15-full30`、`dmdht4/privacy-gui-v1-qwen35-full30`、`tyuanrank1/privacy-gui-v1-holo2-8b-eval`），因测试时段 Kaggle 全球免费 T4 队列严重拥堵（均处于 `QUEUED`），`v1.0.0` 仅采纳已 100% 完成验证的 96 回合数据；队列完成后可用第 7 节命令一键拉取作为后续 `v1.1.0` 增补。
+> **第 3 模型扩充进度**：`tyuanrank1/privacy-gui-v1-holo2-8b-eval`（`Hcompany/Holo2-8B`）正在 Kaggle `acc1` 上运行（`RUNNING`）；完成后可按第 7 节命令一键拉取作为后续三模型增补。
 
-### 4.3 真实 Microsoft Edge 浏览器 E2E 与 `RapidOCR` 实测
+### 4.4 真实 Microsoft Edge 浏览器 E2E 与 `RapidOCR` 实测
 
 在本地隔离 `.venv` 中复用系统 Edge 浏览器，启用全部三项高难扰动（`stripped_aria,popup_blocker,unprefixed_cn_pii`）及 `composite_cn` 检测器：
 
@@ -159,7 +179,7 @@ flowchart LR
   - `crm` + 弹窗 + OCR（`v1`）：`Redacted items: 5 (ocr_extra=0)`（冷帧 `10021.3 ms`，IoU 融合完美去重）；
   - 纯 `<canvas>` 图像 PII（`CANVAS SCAN: 13788889999`，零 DOM 节点）：DOM-only **`0/6`（`0.0 ms`）** vs DOM+RapidOCR **`6/6`（暖帧 `2884.6 ms`）**。
 
-### 4.4 单次演示蒸馏与三级回放实测（`gui-agent distill-replay`）
+### 4.5 单次演示蒸馏与三级回放实测（`gui-agent distill-replay`）
 
 将含中英文虚构 PII（`user.demo01@example.invalid`、`13900008888`、`客户林虚构甲催促回电`）与无标签导出图标的单次演示轨迹蒸馏为 YAML，随后在**布局偏移 + 无标签**新界面上注入全新运行时参数（`user.replay99@example.invalid`、`13800009999`、`张明远`）回放：
 - 抽出槽位：`["email_1", "phone_cn_1", "person_name_1"]`
@@ -172,7 +192,9 @@ flowchart LR
 
 | 现象 / 缺陷 | 根因定位 | 修复 / 结论 |
 | :--- | :--- | :--- |
-| `Qwen3.5-9B` `placeholder_zs` 2 项 `missing` | 均位于 `finance_02`（`e4` `EMAIL#fd3df5`、`e5` `BANK_CARD#49df7a`，`never_targeted`），模型提前结束未填目标框 | 加入 `few_shot_sanitized` 后清零（`24/24`） |
+| **`GUI-Owl-1.5-8B` 全量 30 题过点击 / 缺 `done`** | `placeholder_fs` 下真实目标达成 `30/30`（`exact=30/30, pop=30/30, exp=30/30`），但仅 `10/30` 显式输出 `done`（`vis_hits=38`，在 12 道 `stripped_aria` 题上平均重复点击 `e8` 逾 3 次直至 `MAX_STEPS=6`） | **重要实证**：GUI 专精模型动作倾向强但终止判断弱，验证了引入 `ActionVerifier` 状态差分完成校验的必要性 |
+| **`Qwen3.5-9B` `none` 5 题步数超限** | `crm_06/10`、`medical_03/06/07` 均 `exp=True, pop=True, exact=1.0`，仅 `done=False` | 同预算下 `placeholder_fs` 以更短 token 达成 **`30/30`（`100.0%`）** 干净终止 |
+| `Qwen3.5-9B` `v0.3 placeholder_zs` 2 项 `missing` | 均位于 `finance_02`（`e4` `EMAIL#fd3df5`、`e5` `BANK_CARD#49df7a`，`never_targeted`），模型提前结束未填目标框 | 加入 `few_shot_sanitized` 后清零（`24/24` 及全量 `60/60`） |
 | 真实 Edge `Save Draft` 回显侧信道泄露 | `#status-log` 在点击保存后将输入框明文回显进日志 DOM，未纳入脱敏选择器 | 将 `#status-log` 纳入 DOM 提取与掩码选择器，GIF Step 4 可见回显已打码为 `EMAIL#4391dfe \| PHONE_CN#a6011b` |
 | 弹窗开启时下层掩码遮挡弹窗文字 | 平面绘制顺序忽视模态框 Z-order，导致下层 PII 黑框盖住顶层无 PII 白框 | 实现 `restore_clean_modal_layers()` 并在 `run_playwright_demo.py` 与 `run_playwright_e2e.py` 中复用 |
 | **中文语境占位符无法回环还原（`v1.0.0` 新发现并修复）** | `vault.py` 中 `\b` 将中文字符视为 `\w`，导致 `患者PERSON_NAME#a1b2c3明日` 无法匹配还原 | 改为 ASCII 边界正则 `(?<![A-Za-z0-9_])[A-Z][A-Z0-9_]*#[0-9a-f]{6}(?![0-9a-fA-F])`，同步更新 `kaggle_eval_vlm.py` 并加单测 |
@@ -184,7 +206,7 @@ flowchart LR
 
 ### 6.1 诚实局限性
 1. **词法检测器 ≠ 通用语义隐私保证**：`ChineseContextualPIIDetector` 可覆盖常见无冒号角色姓名、动作动词边界、分隔手机号与地址，但无法捕获隐式语境隐私（如“我妈上周住进协和”）；生产环境建议叠加 `TransformerNERDetector`（如微调 CLUENER）。
-2. **评测规模**：已完成真实 GPU 评测为分层 12 题 × 4 模式 × 2 模型（96 回合），`STRICT_EXPORT=True` 全量 30 题与第 3 模型 `Holo2-8B` 尚待 Kaggle 队列释放后增补。
+2. **评测规模**：已完成 **276 回合真实 GPU 评测**（`v0.3` 分层 12 题 × 4 模式 × 2 模型 = 96 回合，加 `v1.1` **全量 30 题严格导出 + `composite_cn` × 3 模式 × 2 模型 = 180 回合**）；第 3 模型 `Hcompany/Holo2-8B` 正在 `acc1` 上运行，完成后可进一步扩展跨家族泛化结论。
 3. **本机实机控制边界**：真实端到端测试运行在隔离合成 HTML 靶场（Edge 浏览器），未对任何真实网银/聊天/病历窗口截屏或操作。
 
 ### 6.2 社区贡献（可复用开源资产）
