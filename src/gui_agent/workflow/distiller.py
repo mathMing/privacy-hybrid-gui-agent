@@ -6,7 +6,8 @@ from pathlib import Path
 
 import yaml
 
-from gui_agent.privacy.detectors import PIIDetector, RegexPIIDetector
+from gui_agent.privacy.cn_ner import build_detector
+from gui_agent.privacy.detectors import PIIDetector
 from gui_agent.schemas import ActionType, DemoEvent, WorkflowSpec, WorkflowStep
 
 
@@ -21,7 +22,7 @@ class WorkflowDistiller:
     """
 
     def __init__(self, detector: PIIDetector | None = None) -> None:
-        self.detector = detector or RegexPIIDetector()
+        self.detector = detector or build_detector("composite_cn")
 
     def distill(
         self,

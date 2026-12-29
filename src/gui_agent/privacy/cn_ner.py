@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 
-from gui_agent.privacy.detectors import PIIDetector, resolve_overlaps
+from gui_agent.privacy.detectors import CompositePIIDetector, PIIDetector, RegexPIIDetector, resolve_overlaps
 from gui_agent.schemas import PIIMatch
 
 
@@ -144,3 +144,13 @@ class TransformerNERDetector(PIIDetector):
                     )
                 )
         return resolve_overlaps(out)
+
+
+def build_detector(name: str = "regex") -> PIIDetector:
+    """Instantiate a configured local PII detector by name (`regex` | `composite_cn`)."""
+    norm = (name or "regex").strip().lower()
+    if norm == "regex":
+        return RegexPIIDetector()
+    if norm in {"composite_cn", "composite"}:
+        return CompositePIIDetector([RegexPIIDetector(), ChineseContextualPIIDetector()])
+    raise ValueError(f"Unknown PII detector: {name!r} (expected 'regex' or 'composite_cn')")

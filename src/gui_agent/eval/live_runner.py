@@ -16,6 +16,7 @@ from gui_agent.eval.scenarios import ScenarioSpec, build_benchmark_scenarios
 from gui_agent.grounding.base import Planner, VisualGrounder
 from gui_agent.grounding.mock import MockVisualGrounder
 from gui_agent.perception.mock import MockPerceptionProvider
+from gui_agent.privacy.cn_ner import build_detector
 from gui_agent.privacy.proxy import LocalPrivacyProxy
 from gui_agent.safety.audit import AuditLogger
 from gui_agent.safety.guard import SafetyGuard
@@ -88,6 +89,7 @@ def run_live_vlm_eval(
     grounder: VisualGrounder | None = None,
     scenarios: list[ScenarioSpec] | None = None,
     max_steps: int = 8,
+    detector_name: str = "regex",
 ) -> tuple[list[LiveScenarioResult], dict, dict[str, Path]]:
     """Run arbitrary Planner (remote vLLM or fault-injected stub) over benchmark scenarios.
 
@@ -111,7 +113,7 @@ def run_live_vlm_eval(
         mode = PrivacyMode(mode_name)
         for spec in suite:
             perception = MockPerceptionProvider(spec.to_screen_state())
-            proxy = LocalPrivacyProxy(mode=mode)
+            proxy = LocalPrivacyProxy(mode=mode, detector=build_detector(detector_name))
             planner = planner_factory(spec)
             safety = SafetyGuard(SafetyConfig(max_steps=max_steps), DenylistConfig())
             executor = MockActionExecutor(perception=perception)
