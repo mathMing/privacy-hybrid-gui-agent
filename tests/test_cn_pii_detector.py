@@ -60,3 +60,34 @@ def test_composite_cn_eliminates_benchmark30_unprefixed_leakage(tmp_path: Path) 
     assert rx_leak > 0.08
     assert cp_leak == 0.0
     assert all(r.copy_exact_rate == 1.0 for r in cp_rows)
+
+
+def test_kaggle_inline_detector_and_strict_export_parity() -> None:
+    import importlib.util
+    import sys
+
+    script_path = Path(__file__).resolve().parent.parent / "scripts" / "kaggle_eval_vlm.py"
+    spec = importlib.util.spec_from_file_location("kaggle_eval_vlm_test_mod", script_path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+
+    gold = [g for _, g in _HOLDOUT_POSITIVES]
+    rx_preds = [m.text for txt, _ in _HOLDOUT_POSITIVES for m in mod.detect_pii(txt, detector="regex")]
+    cp_preds = [m.text for txt, _ in _HOLDOUT_POSITIVES for m in mod.detect_pii(txt, detector="composite_cn")]
+    assert compute_detection_prf(gold, rx_preds).recall == 0.0
+    assert compute_detection_prf(gold, cp_preds).recall == 1.0
+    neg_fps = [m.text for txt in _HOLDOUT_NEGATIVES for m in mod.detect_pii(txt, detector="composite_cn")]
+    assert neg_fps == []
+
+    # CJK-adjacent placeholder resolution parity
+    vault = mod.PrivacyVault()
+    tok = vault.tokenize("PERSON_NAME", "周志远")
+    assert vault.resolve(f"患者{tok}明日复诊") == "患者周志远明日复诊"
+
+    # Full 30-task strict-export scenario check
+    full_suite = mod.build_scenarios(per_domain=10, strict_export=True)
+    assert len(full_suite) == 30
+    assert all("ONLY then respond with action_type='done'" in s["goal"] for s in full_suite)
+

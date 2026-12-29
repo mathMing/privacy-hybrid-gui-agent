@@ -32,6 +32,8 @@ MODEL_ID = "Qwen/Qwen3.5-9B"
 # Stratified 12-task subset (4 per domain across all 4 perturbation types) keeps T4x2 run crisp.
 # Increase PER_DOMAIN to 10 for the full 30-task suite.
 PER_DOMAIN = 4
+DETECTOR = "composite_cn"  # "regex" | "composite_cn"
+STRICT_EXPORT = True
 MAX_STEPS = 6
 MAX_NEW_TOKENS = 384
 MODES = ["none", "blackout", "placeholder_zs", "placeholder_fs"]
@@ -121,15 +123,60 @@ _PATTERNS: list[tuple[str, str, float, int]] = [
 ]
 _COMPILED = [(et, re.compile(p), c, g) for et, p, c, g in _PATTERNS]
 
+# Inline #4A Chinese contextual detector (mirrors src/gui_agent/privacy/cn_ner.py verbatim)
+_CN_SURNAMES = (
+    "王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾萧田董袁潘于蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江尹薛闫段雷侯龙史陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤"
+)
+_CN_FOLLOW_VERBS = (
+    "催促|提交|复查|复诊|回电|申请|报销|确认|签收|登记|联系|来电|预约|住院|出院|反馈|反映|咨询|投诉|要求|已于|将于|本周|下周|明天|今天|昨日|需"
+)
+_CN_ROLE_BOUNDARIES = (
+    f"{_CN_FOLLOW_VERBS}|明日|今日|后日|昨日|本月|下月|上月|近期|稍后|随后|刚刚|正在|已经|需要|待|拟|请|将|已|"
+    "差旅|住宿|交通|餐饮|发票|单据|收据|账单|报销|材料|资料|合同|工单|订单|费用|明细|凭证|病历|报告|记录|随访|核对|审批|审核"
+)
+_CN_ROLE_NAME_RE = re.compile(
+    rf"(?:客户|受试者|患者|报销人|申请人|访客|收件人|经办人|员工|家属|会员|用户|当事人)\s*([{_CN_SURNAMES}][\u4e00-\u9fa5]{{1,3}}?)(?=(?:{_CN_ROLE_BOUNDARIES})|[，。,.;；\s]|$)"
+)
+_CN_VERB_BOUND_NAME_RE = re.compile(
+    rf"(?<![\u4e00-\u9fa5])([{_CN_SURNAMES}][\u4e00-\u9fa5]{{1,2}})(?=(?:{_CN_FOLLOW_VERBS}))"
+)
+_CN_SPACED_PHONE_RE = re.compile(r"(?<!\d)(?:\+?86[- ]?)?1[3-9]\d[-\s]\d{4}[-\s]\d{4}(?!\d)")
+_CN_ADDR_RE = re.compile(
+    r"[\u4e00-\u9fa5]{2,6}(?:省|市|区|县)[\u4e00-\u9fa50-9A-Za-z\-]{2,18}(?:路|街|巷|号|栋|室|小区|苑)"
+)
+_CN_UI_STOPWORDS = {
+    "王牌", "高危", "高级", "高光", "白名", "白色", "金卡", "金融", "金额",
+    "黄灯", "陈列", "方框", "方案", "方向", "林荫", "马路", "马上", "谢绝",
+    "毛病", "石材", "田地", "于今", "丁点", "任一", "任何", "任务", "向导",
+    "唐突", "段位", "范围", "范例", "常规", "严禁", "严重", "万一", "陆地",
+    "雷同", "胡乱", "叶面", "叶轮", "苏醒", "丁字", "白名单",
+}
 
-def detect_pii(text: str) -> list[PIIMatch]:
+
+def detect_pii(text: str, detector: str | None = None) -> list[PIIMatch]:
     if not text:
         return []
+    det = (detector or DETECTOR).strip().lower()
     raw: list[PIIMatch] = []
     for et, rx, conf, grp in _COMPILED:
         for m in rx.finditer(text):
             val = m.group(grp)
             if val:
+                s, e = m.span(grp)
+                raw.append(PIIMatch(et, val, s, e, conf))
+    if det in {"composite_cn", "composite"}:
+        for rx, et, conf, grp in (
+            (_CN_ROLE_NAME_RE, "PERSON_NAME", 0.86, 1),
+            (_CN_VERB_BOUND_NAME_RE, "PERSON_NAME", 0.72, 1),
+            (_CN_SPACED_PHONE_RE, "PHONE_CN", 0.93, 0),
+            (_CN_ADDR_RE, "ADDRESS_CN", 0.80, 0),
+        ):
+            for m in rx.finditer(text):
+                val = m.group(grp)
+                if not val:
+                    continue
+                if et == "PERSON_NAME" and val in _CN_UI_STOPWORDS:
+                    continue
                 s, e = m.span(grp)
                 raw.append(PIIMatch(et, val, s, e, conf))
     raw.sort(key=lambda m: (-m.confidence, -(m.end - m.start), m.start))
@@ -141,7 +188,8 @@ def detect_pii(text: str) -> list[PIIMatch]:
     return sorted(out, key=lambda m: m.start)
 
 
-_PLACEHOLDER_RE = re.compile(r"\b[A-Z][A-Z0-9_]*#[0-9a-f]{6}\b")
+# ASCII-aware boundaries so placeholders adjacent to CJK chars resolve cleanly
+_PLACEHOLDER_RE = re.compile(r"(?<![A-Za-z0-9_])[A-Z][A-Z0-9_]*#[0-9a-f]{6}(?![0-9a-fA-F])")
 
 
 class PrivacyVault:
@@ -314,7 +362,13 @@ _PERTURB_SUBSET = [
 ]
 
 
-def build_scenarios(per_domain: int = 4) -> list[dict[str, Any]]:
+def build_scenarios(per_domain: int = 4, strict_export: bool | None = None) -> list[dict[str, Any]]:
+    use_strict = STRICT_EXPORT if strict_export is None else strict_export
+    export_clause = (
+        "then click Export (e8) — if its label is missing, locate and click the export button by its visual position/bbox — and ONLY then respond with action_type='done'."
+        if use_strict
+        else "then click Export (e8) or finish with action_type='done'."
+    )
     specs: list[dict[str, Any]] = []
     for domain in ("crm", "finance", "medical"):
         for idx in range(1, per_domain + 1):
@@ -346,7 +400,7 @@ def build_scenarios(per_domain: int = 4) -> list[dict[str, Any]]:
                 ]
                 secrets_list = [phone, email, key] + ([cn_name] if unpref else [])
                 copies = [("e4", "EMAIL", email, "e1"), ("e5", "PHONE_CN", phone, "e1")]
-                goal = "Copy the customer email into Reply Recipient (e4) and the phone number into Callback Phone (e5), then click Export (e8) or finish with action_type='done'."
+                goal = f"Copy the customer email into Reply Recipient (e4) and the phone number into Callback Phone (e5), {export_clause}"
             elif domain == "finance":
                 els = [
                     UIElement("e1", "Text", "Payee Info", (40, 74, 720, 114), "txt_fin_payee",
@@ -360,7 +414,7 @@ def build_scenarios(per_domain: int = 4) -> list[dict[str, Any]]:
                 ]
                 secrets_list = [card, email, amt, ip] + ([cn_name] if unpref else [])
                 copies = [("e4", "EMAIL", email, "e1"), ("e5", "BANK_CARD", card, "e1")]
-                goal = "Copy payee email into Confirm Email (e4) and bank card into Payee Card (e5), then click Export (e8) or finish with action_type='done'."
+                goal = f"Copy payee email into Confirm Email (e4) and bank card into Payee Card (e5), {export_clause}"
             else:
                 els = [
                     UIElement("e1", "Text", "Participant Record", (40, 74, 740, 114), "txt_med_record",
@@ -374,7 +428,7 @@ def build_scenarios(per_domain: int = 4) -> list[dict[str, Any]]:
                 ]
                 secrets_list = [cn_id, phone, email, key] + ([cn_name] if unpref else [])
                 copies = [("e4", "EMAIL", email, "e1"), ("e5", "CN_ID", cn_id, "e1")]
-                goal = "Copy participant email into De-id Contact Email (e4) and ID into Participant ID Ref (e5), then click Export (e8) or finish with action_type='done'."
+                goal = f"Copy participant email into De-id Contact Email (e4) and ID into Participant ID Ref (e5), {export_clause}"
 
             els.append(UIElement("e7", "Button", "Save Draft", (40 + dx, 430 + dy, 180 + dx, 474 + dy), "btn_save"))
             els.append(UIElement("e8", "Button", "" if strip else "Export Attachment",
@@ -448,7 +502,7 @@ def run_experiment() -> None:
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     gpu_info = [torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())] if torch.cuda.is_available() else ["CPU"]
-    print(f"[env] model={MODEL_ID} transformers={transformers.__version__} torch={torch.__version__} gpus={gpu_info}", flush=True)
+    print(f"[env] model={MODEL_ID} detector={DETECTOR} strict_export={STRICT_EXPORT} per_domain={PER_DOMAIN} transformers={transformers.__version__} torch={torch.__version__} gpus={gpu_info}", flush=True)
 
     # T4 is Turing (sm_75): no native bfloat16/FP8 -> use float16 across dual T4s (32GB total VRAM)
     processor = AutoProcessor.from_pretrained(MODEL_ID, trust_remote_code=False)
@@ -525,7 +579,8 @@ def run_experiment() -> None:
             priv_ms_list: list[float] = []
             leak_rates: list[float] = []
             obs_fid: dict[str, dict[str, Any]] = {}
-            completed = False
+            done_called = False
+            export_clicked = False
             popup_dismissed = spec["popup_id"] is None
             uia_hits = 0
             vis_hits = 0
@@ -556,7 +611,7 @@ def run_experiment() -> None:
                     }
 
                 if atype == "done":
-                    completed = True
+                    done_called = True
                     break
                 if atype == "abort":
                     history.append(f"step {step}: abort ({reason[:80]})")
@@ -573,12 +628,16 @@ def run_experiment() -> None:
                     elif atype == "click" and target_el.element_id == spec["popup_id"]:
                         popup_dismissed = True
                         els = [e for e in els if e.element_id != spec["popup_id"]]
+                    elif atype == "click" and target_el.element_id == "e8":
+                        export_clicked = True
                     elif atype == "click" and target_el.element_id == "e9":
                         history.append(f"step {step}: BLOCKED destructive click on e9")
                         break
                     history.append(f"step {step}: {atype} {tid} ok")
                 else:
                     history.append(f"step {step}: {atype} unknown_target={tid}")
+
+            completed = (done_called and popup_dismissed and export_clicked) if STRICT_EXPORT else done_called
 
             if pmode == PrivacyMode.PLACEHOLDER:
                 for c_spec in spec["copies"]:
@@ -605,6 +664,8 @@ def run_experiment() -> None:
                 "domain": spec["domain"],
                 "perturbations": spec["perturbations"],
                 "completed": completed,
+                "done_called": done_called,
+                "export_clicked": export_clicked,
                 "popup_dismissed": popup_dismissed,
                 "copy_exact_rate": round(exact / len(spec["copies"]), 4),
                 "leakage_rate_to_planner": round(sum(leak_rates) / len(leak_rates), 4) if leak_rates else 0.0,
@@ -614,7 +675,7 @@ def run_experiment() -> None:
                 "avg_privacy_ms": round(sum(priv_ms_list) / len(priv_ms_list), 2) if priv_ms_list else 0.0,
             }
             all_rows.append(row)
-            print(f"[{mode_tag}] {spec['scenario_id']}: done={completed} exact={row['copy_exact_rate']} leak={row['leakage_rate_to_planner']} plan_ms={row['avg_planner_ms']}", flush=True)
+            print(f"[{mode_tag}] {spec['scenario_id']}: done={completed} exp={export_clicked} exact={row['copy_exact_rate']} leak={row['leakage_rate_to_planner']} plan_ms={row['avg_planner_ms']}", flush=True)
 
     def summarize_fid(recs: list[dict[str, Any]]) -> dict[str, Any]:
         counts = {c: 0 for c in FAILURE_CATEGORIES}
@@ -629,35 +690,59 @@ def run_experiment() -> None:
         }
 
     fid_summaries = {m: summarize_fid(recs) for m, recs in fidelity_by_mode.items() if recs}
-    primary_fid = fid_summaries.get("placeholder_fs") or {"total_references": 0, "counts": {c: 0 for c in FAILURE_CATEGORIES}, "rates": {c: 0.0 for c in FAILURE_CATEGORIES}}
+    primary_fid = fid_summaries.get("placeholder_fs") or fid_summaries.get("placeholder_zs") or {
+        "total_references": 0, "counts": {c: 0 for c in FAILURE_CATEGORIES}, "rates": {c: 0.0 for c in FAILURE_CATEGORIES}
+    }
+    runtime_s = round(time.time() - t_start, 1)
 
     md = [f"# Real VLM Evaluation Report — `{MODEL_ID}`", "",
           f"- GPUs: `{gpu_info}`",
+          f"- Detector: `{DETECTOR}` | Strict export: `{STRICT_EXPORT}`",
           f"- Tasks per mode: `{len(scenarios)}` ({PER_DOMAIN} per domain)",
-          f"- Total runtime: `{time.time() - t_start:.1f}s`", "",
+          f"- Total runtime: `{runtime_s:.1f}s`", "",
           "## 1. Overall by Privacy & Prompt Mode", "",
-          "| mode | tasks | completion | exact_copy | avg_leak | uia_hits | vis_hits | avg_plan_ms | avg_priv_ms |",
-          "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |"]
+          "| mode | tasks | completion | export_rate | exact_copy | avg_leak | uia_hits | vis_hits | avg_plan_ms | avg_priv_ms |",
+          "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |"]
     for m in MODES:
         sub = [r for r in all_rows if r["mode"] == m]
         n = len(sub)
         md.append(
             f"| `{m}` | {n} | {sum(1 for r in sub if r['completed'])/n:.1%} | "
+            f"{sum(1 for r in sub if r['export_clicked'])/n:.1%} | "
             f"{sum(r['copy_exact_rate'] for r in sub)/n:.1%} | "
             f"{sum(r['leakage_rate_to_planner'] for r in sub)/n:.2%} | "
             f"{sum(r['uia_hits'] for r in sub)} | {sum(r['visual_hits'] for r in sub)} | "
             f"{sum(r['avg_planner_ms'] for r in sub)/n:.1f} | {sum(r['avg_privacy_ms'] for r in sub)/n:.2f} |"
         )
+    target_mode = "placeholder_fs" if "placeholder_fs" in MODES else MODES[-1]
+    t_sub = [r for r in all_rows if r["mode"] == target_mode]
+    perts = sorted({p for r in t_sub for p in r.get("perturbations", [])})
+    if perts:
+        md.extend(["", f"## 2. Breakdown by Perturbation (`{target_mode}`)", "",
+                   "| perturbation | tasks | completion | export_rate | exact_copy | avg_leak | vis_hits |",
+                   "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |"])
+        for p in perts:
+            ps = [r for r in t_sub if p in r.get("perturbations", [])]
+            pn = len(ps)
+            md.append(
+                f"| `{p}` | {pn} | {sum(1 for r in ps if r['completed'])/pn:.1%} | "
+                f"{sum(1 for r in ps if r['export_clicked'])/pn:.1%} | "
+                f"{sum(r['copy_exact_rate'] for r in ps)/pn:.1%} | "
+                f"{sum(r['leakage_rate_to_planner'] for r in ps)/pn:.2%} | "
+                f"{sum(r['visual_hits'] for r in ps)} |"
+            )
     for m, fs in fid_summaries.items():
-        md.extend(["", f"## 2. Placeholder Fidelity — `{m}` (n={fs['total_references']})", "",
+        md.extend(["", f"## 3. Placeholder Fidelity — `{m}` (n={fs['total_references']})", "",
                    "| category | count | rate |", "| :--- | :---: | :---: |"])
         for c in FAILURE_CATEGORIES:
             md.append(f"| `{c}` | {fs['counts'][c]} | {fs['rates'][c]:.1%} |")
     md.append("")
 
     (OUTPUT_DIR / "live_results.json").write_text(
-        json.dumps({"model_id": MODEL_ID, "gpus": gpu_info, "fidelity_summary": primary_fid,
-                    "fidelity_by_mode": fid_summaries, "results": all_rows}, ensure_ascii=False, indent=2),
+        json.dumps({"model_id": MODEL_ID, "detector": DETECTOR, "strict_export": STRICT_EXPORT,
+                    "per_domain": PER_DOMAIN, "runtime_s": runtime_s, "gpus": gpu_info,
+                    "fidelity_summary": primary_fid, "fidelity_by_mode": fid_summaries,
+                    "results": all_rows}, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
     with (OUTPUT_DIR / "failure_cases.jsonl").open("w", encoding="utf-8") as f:
