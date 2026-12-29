@@ -13,6 +13,8 @@ from gui_agent.eval.metrics import compute_leakage_rate
 from gui_agent.eval.scenarios import ScenarioSpec, build_benchmark_scenarios
 from gui_agent.grounding.mock import MockPlanner, MockVisualGrounder, ScenarioAwareMockPlanner
 from gui_agent.perception.mock import MockPerceptionProvider, build_synthetic_crm_state
+from gui_agent.privacy.cn_ner import ChineseContextualPIIDetector
+from gui_agent.privacy.detectors import CompositePIIDetector, PIIDetector, RegexPIIDetector
 from gui_agent.privacy.proxy import LocalPrivacyProxy
 from gui_agent.safety.audit import AuditLogger
 from gui_agent.safety.guard import SafetyGuard
@@ -175,6 +177,7 @@ def run_benchmark_suite(
     output_dir: str | Path = "runs/benchmark30",
     save_screenshots: bool = False,
     scenarios: list[ScenarioSpec] | None = None,
+    detector_name: str = "regex",
 ) -> tuple[list[ScenarioEvalResult], dict[str, Path]]:
     """Run all synthetic benchmark tasks across privacy modes and export JSON, CSV, and Markdown."""
     modes = modes or ["none", "blackout", "placeholder"]
@@ -183,11 +186,16 @@ def run_benchmark_suite(
     out_dir.mkdir(parents=True, exist_ok=True)
     results: list[ScenarioEvalResult] = []
 
+    def make_detector() -> PIIDetector:
+        if detector_name == "composite_cn":
+            return CompositePIIDetector([RegexPIIDetector(), ChineseContextualPIIDetector()])
+        return RegexPIIDetector()
+
     for mode_name in modes:
         mode = PrivacyMode(mode_name)
         for spec in suite:
             perception = MockPerceptionProvider(spec.to_screen_state())
-            proxy = LocalPrivacyProxy(mode=mode)
+            proxy = LocalPrivacyProxy(mode=mode, detector=make_detector())
 
             probe = proxy.sanitize(perception.capture())
             leak_rate = compute_leakage_rate(spec.gold_secrets, probe.to_prompt_summary())
