@@ -1,7 +1,7 @@
-# Privacy-Preserving Hybrid GUI Agent (`v1.0.0`)
+# Privacy-Preserving Hybrid GUI Agent (`v1.1.0`)
 
 [![CI](https://github.com/mathMing/privacy-hybrid-gui-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/mathMing/privacy-hybrid-gui-agent/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-v1.0.0-0ea5e9.svg)](https://github.com/mathMing/privacy-hybrid-gui-agent/releases/tag/v1.0.0)
+[![Release](https://img.shields.io/badge/release-v1.1.0-0ea5e9.svg)](https://github.com/mathMing/privacy-hybrid-gui-agent/releases/tag/v1.1.0)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
@@ -14,22 +14,28 @@
 
 ---
 
-## 核心实证结果（96 回合真实 GPU 评测 + 三层 `#4A` 消融）
+## 核心实证结果（324 回合真实 GPU 三模型评测：**`0.00%` 泄露**、`144/144` 保真）
 
-> 以下双模型数据为**真实 GPU 推理**（Kaggle 双卡 `Tesla T4` `fp16`，`$0`，分层 12 题 × 4 模式 = `48` 回合/模型，共 `96` 回合，`regex` 检测基线）；`#4A composite_cn` 消融数据分别来自 `benchmark30` 与 12 题确定性代理复算。详见 [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md)。
+> 全部核心数据为**真实 GPU 推理**（Kaggle 双卡 `Tesla T4` `fp16`，`$0`）：覆盖 **3 个 2026 开源 VLM**（`Qwen3.5-9B`、`GUI-Owl-1.5-8B-Instruct`、`Hcompany/Holo2-8B`），共 **324 回合**（`v0.3` 96 + `v1.1` 全量 30 题严格导出 180 + `Holo2-8B` 48）。详见 [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md)。
 
-| mode | `Qwen3.5-9B` completion | `GUI-Owl-1.5-8B` completion | `Qwen3.5-9B` exact_copy | `GUI-Owl-1.5-8B` exact_copy | avg_leak（`regex`） |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| `none` | 91.7% | 91.7% | 95.8% | 91.7% | 100.00% |
-| `blackout` | **16.7%** | 91.7% | **0.0%** | **0.0%** | 5.42% |
-| `placeholder_zs` | 75.0% | **100.0%** | 91.7% | **100.0%** | 5.42% |
-| `placeholder_fs` | **91.7%** | **100.0%** | **100.0%** | **100.0%** | 5.42% |
+| 模型（类型 / 延迟） | `mode` | `obj_done`（真实目标全达成） | `done_sig`（显式停止） | `exact_copy` | **`avg_leak`** | `fidelity` |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| **`Qwen3.5-9B`**（通用，`4.7 s/步`） | `none` | 30/30 (100.0%) | 25/30 (83.3%) | 100.0% | 100.00% | — |
+| **`Qwen3.5-9B`** | `blackout` | **0/30 (0.0%)** | 0/30 (0.0%) | **0.0%** | 0.00% | — |
+| **`Qwen3.5-9B`** | **`placeholder_fs`** | **30/30 (100.0%)** | **30/30 (100.0%)** | **100.0%** | **0.00%** | **`60/60 (100%)`** |
+| **`GUI-Owl-1.5-8B`**（GUI，`5.3 s/步`） | `none` | 28/30 (93.3%) | 14/30 (46.7%) | 96.7% | 100.00% | — |
+| **`GUI-Owl-1.5-8B`** | `blackout` | **0/30 (0.0%)** | 2/30 (6.7%) | **0.0%** | 0.00% | — |
+| **`GUI-Owl-1.5-8B`** | **`placeholder_fs`** | **30/30 (100.0%)** | **10/30 (33.3%)** | **100.0%** | **0.00%** | **`60/60 (100%)`** |
+| **`Holo2-8B`**（GUI，`22.4 s/步`） | `none` | 10/12 (83.3%) | 5/12 (41.7%) | 91.7% | 100.00% | — |
+| **`Holo2-8B`** | `blackout` | **0/12 (0.0%)** | 0/12 (0.0%) | **0.0%** | 0.00% | — |
+| **`Holo2-8B`** | `placeholder_zs` | 9/12 (75.0%) | 3/12 (25.0%) | 79.2% | 0.00% | `19/24`（1 `hash_corrupted`） |
+| **`Holo2-8B`** | **`placeholder_fs`** | **10/12 (83.3%)** | 8/12 (66.7%) | **100.0%** | **0.00%** | **`24/24 (100%)`** |
 
-- **短占位符超越明文复制**：`Qwen3.5-9B` `95.8% → 100.0%`，`GUI-Owl-1.5-8B` `91.7% → 100.0%`，同时泄露骤降 `100.00% → 5.42%`。
-- **Few-shot 脱敏协议救场通用 VLM**：`Qwen3.5-9B` 完成率 **`+16.7 pp`**（`75.0% → 91.7%`），占位符保真度 **`91.7% → 100.0%`**。
-- **`#4A` 本地中文上下文 PII 检测器（`--detector composite_cn`）**：`benchmark30` 全量泄露 **`8.67% → 0.00%`**（`unprefixed_cn_pii` **`21.67% → 0.00%`**），仅增 **`+3.50 ms`** CPU；真实 Edge 三领域（`crm`/`finance`/`medical`）全扰动 E2E **3/3 零泄露通过**。
+- **三模型一致清零真实 GPU 泄露**：`none` `100.00%` / `v0.3 regex` `5.42%` → **`v1.1 composite_cn` `0.00%`**；**`placeholder_fs` 达成 `144/144`（`100.0%`）保真度**且全部优于 `none` 复制率；`blackout` 在全部 3 模型上均为 **`0%`** 真实目标达成。
+- **两大真实故障发现**：① `Holo2-8B` `zs` 误抄系统提示词示例 `EMAIL#a1b2c3`（`hash_corrupted`，被 `PrivacyVault` 安全拦截并在 `fs` 下治愈）；② `GUI-Owl-1.5-8B` 完成 `30/30` 真实目标却重复点击 `e8`（`done_sig=10/30`），论证 `ActionVerifier` 状态校验的必要性。
 
-![2026 Dual-Model Real GPU Comparison](docs/figures/fig4_dual_model_comparison.png)
+![Full 30-Task Strict-Export Real GPU Comparison](docs/figures/fig4_full30_comparison.png)
+![Placeholder Fidelity Across 3 Real 2026 VLMs](docs/figures/fig3_placeholder_fidelity.png)
 ![#4A Chinese Contextual Detector Ablation](docs/figures/fig5_detector_ablation_cn.png)
 
 ---
