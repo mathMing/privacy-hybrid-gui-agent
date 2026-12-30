@@ -11,6 +11,7 @@
   <img src="docs/figures/demo_privacy_proxy.gif" alt="Real Edge E2E Demo — Privacy-Preserving Hybrid GUI Agent v1.0.0" width="840" />
 </p>
 <p align="center"><em>本机真实 Microsoft Edge 全链路 E2E（100% 虚构 <code>@example.invalid</code> 靶场）：原界面 → <code>composite_cn</code> 脱敏（含无前缀中文名与弹窗 Z-order 修复）→ 关弹窗 → 本地还原 + 高危阻断 + 侧信道回显打码。</em></p>
+<p align="center">🎬 <strong><a href="https://github.com/mathMing/privacy-hybrid-gui-agent/releases/download/v1.1.0/privacy_hybrid_gui_agent_demo_2min.mp4">观看 / 下载 2 分钟 1080p 介绍与实机演示视频（含中文配音与字幕）</a></strong> · <a href="https://github.com/mathMing/privacy-hybrid-gui-agent/releases/download/v1.1.0/subtitles.srt">字幕 <code>.srt</code></a> · 复现脚本 <a href="scripts/build_demo_video.py"><code>scripts/build_demo_video.py</code></a></p>
 
 ---
 
