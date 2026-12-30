@@ -7,7 +7,7 @@
 ### Slide 1 — 封面
 - **标题**：本地隐私优先、混合控制的桌面 GUI 代理（`privacy-hybrid-gui-agent v1.1.0`）
 - **副标题**：让云端 VLM「可用但不可见」：端云协同脱敏、UIA+视觉兜底与零明文演示蒸馏
-- **标签**：MIT 开源 · **276 回合真实 2026 VLM GPU 评测** · 全量 30 题 **0.00% 泄露** · 3 领域 Edge E2E · 4/4 CI 全绿
+- **标签**：MIT 开源 · **324 回合真实 2026 三模型 GPU 评测** · 全量 **0.00% 泄露** · `144/144` 保真 · 4/4 CI 全绿
 - **讲稿**：点明项目解决的核心痛点——桌面代理上云的隐私泄露与效用撕裂。
 
 ### Slide 2 — 痛点与动机
@@ -54,12 +54,12 @@
   - `blackout` 涂黑在两模型上均崩塌为 **`0/30`（`0.0%`）**；
   - **重要发现（专精 vs 通用）**：`GUI-Owl-1.5-8B` 虽达成 `30/30` 真实目标，但仅 `10/30` 显式输出 `done`（重复点击 `e8` 致 `vis_hits=38`），而 `Qwen3.5-9B` 达成 **`30/30`（`100.0%`）** 干净终止。
 
-### Slide 8 — 占位符保真度与 Few-shot 救场机制
+### Slide 8 — 三模型占位符保真度：捕获真实 `hash_corrupted` 提示词示例污染！
 - **配图**：`docs/figures/fig3_placeholder_fidelity.png`
 - **核心要点**：
-  - 5 类自动归因（`exact_preserved` / `hash_corrupted` / `refused` / `hallucinated_raw` / `missing`）；
-  - 零抄错、零拒填、零脑补：唯一 2 例失败为 `Qwen3.5-9B` zero-shot 在 `finance_02` 的 `missing`（未填目标框）；
-  - `few_shot_sanitized` 将通用 VLM 保真度拉升 **`91.7% → 100.0%`**、完成率 **`+16.7 pp`**。
+  - **`placeholder_fs` 三模型汇总达成 `144/144`（`100.0%`）`exact_preserved`**（`60/60 + 60/60 + 24/24`）；
+  - **`Holo2-8B` zero-shot 捕获典型真实故障**：在 `medical_04` 误抄系统提示词示例 **`EMAIL#a1b2c3`**（而非屏幕真令牌 `EMAIL#818359`），`PrivacyVault` 安全拦截未错还原；
+  - `few_shot_sanitized` 将 `Holo2-8B` 保真度 **`79.2% → 100.0%`（`+20.8 pp`）**、`Qwen3.5-9B` **`91.7% → 100.0%`**！
 
 ### Slide 9 — `#4A` 三层消融：真实 GPU 实证清零残余中文 PII 泄露
 - **配图**：`docs/figures/fig5_detector_ablation_cn.png`

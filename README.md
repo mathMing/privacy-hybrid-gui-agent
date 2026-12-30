@@ -14,24 +14,28 @@
 
 ---
 
-## 核心实证结果（276 回合真实 GPU 评测：`v1.1` 全量 30 题 **`0.00%` 泄露**）
+## 核心实证结果（324 回合真实 GPU 三模型评测：**`0.00%` 泄露**、`144/144` 保真）
 
-> 全部核心数据为**真实 GPU 推理**（Kaggle 双卡 `Tesla T4` `fp16`，`$0`）：`v1.1.0` 新增全量 **30 题 × 3 模式 × 2 模型 = 180 回合严格导出 + `#4A composite_cn` 评测**（叠加 `v0.3` 96 回合共 **276 回合**）。详见 [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md)。
+> 全部核心数据为**真实 GPU 推理**（Kaggle 双卡 `Tesla T4` `fp16`，`$0`）：覆盖 **3 个 2026 开源 VLM**（`Qwen3.5-9B`、`GUI-Owl-1.5-8B-Instruct`、`Hcompany/Holo2-8B`），共 **324 回合**（`v0.3` 96 + `v1.1` 全量 30 题严格导出 180 + `Holo2-8B` 48）。详见 [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md)。
 
-| 模型（类型） | `mode` | `obj_done`（真实目标全达成） | `done_sig`（显式停止） | `exact_copy` | **`avg_leak`** | `vis_hits` |
+| 模型（类型 / 延迟） | `mode` | `obj_done`（真实目标全达成） | `done_sig`（显式停止） | `exact_copy` | **`avg_leak`** | `fidelity` |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| **`Qwen3.5-9B`**（通用 VLM） | `none` | 30/30 (100.0%) | 25/30 (83.3%) | 100.0% | 100.00% | 26 |
-| **`Qwen3.5-9B`** | `blackout` | **0/30 (0.0%)** | 0/30 (0.0%) | **0.0%** | 0.00% | 33 |
-| **`Qwen3.5-9B`** | **`placeholder_fs`** | **30/30 (100.0%)** | **30/30 (100.0%)** | **100.0%** | **0.00%** | **23** |
-| **`GUI-Owl-1.5-8B`**（GUI 专精） | `none` | 28/30 (93.3%) | 14/30 (46.7%) | 96.7% | 100.00% | 37 |
-| **`GUI-Owl-1.5-8B`** | `blackout` | **0/30 (0.0%)** | 2/30 (6.7%) | **0.0%** | 0.00% | 38 |
-| **`GUI-Owl-1.5-8B`** | **`placeholder_fs`** | **30/30 (100.0%)** | **10/30 (33.3%)** | **100.0%** | **0.00%** | **38** |
+| **`Qwen3.5-9B`**（通用，`4.7 s/步`） | `none` | 30/30 (100.0%) | 25/30 (83.3%) | 100.0% | 100.00% | — |
+| **`Qwen3.5-9B`** | `blackout` | **0/30 (0.0%)** | 0/30 (0.0%) | **0.0%** | 0.00% | — |
+| **`Qwen3.5-9B`** | **`placeholder_fs`** | **30/30 (100.0%)** | **30/30 (100.0%)** | **100.0%** | **0.00%** | **`60/60 (100%)`** |
+| **`GUI-Owl-1.5-8B`**（GUI，`5.3 s/步`） | `none` | 28/30 (93.3%) | 14/30 (46.7%) | 96.7% | 100.00% | — |
+| **`GUI-Owl-1.5-8B`** | `blackout` | **0/30 (0.0%)** | 2/30 (6.7%) | **0.0%** | 0.00% | — |
+| **`GUI-Owl-1.5-8B`** | **`placeholder_fs`** | **30/30 (100.0%)** | **10/30 (33.3%)** | **100.0%** | **0.00%** | **`60/60 (100%)`** |
+| **`Holo2-8B`**（GUI，`22.4 s/步`） | `none` | 10/12 (83.3%) | 5/12 (41.7%) | 91.7% | 100.00% | — |
+| **`Holo2-8B`** | `blackout` | **0/12 (0.0%)** | 0/12 (0.0%) | **0.0%** | 0.00% | — |
+| **`Holo2-8B`** | `placeholder_zs` | 9/12 (75.0%) | 3/12 (25.0%) | 79.2% | 0.00% | `19/24`（1 `hash_corrupted`） |
+| **`Holo2-8B`** | **`placeholder_fs`** | **10/12 (83.3%)** | 8/12 (66.7%) | **100.0%** | **0.00%** | **`24/24 (100%)`** |
 
-- **真实 GPU 泄露彻底归零**：`none` `100.00%` / `v0.3 regex` `5.42%` → **`v1.1 composite_cn` `0.00%`**（覆盖全部 12 题 `unprefixed_cn_pii`）。
-- **两模型 `placeholder_fs` 双双达成 `30/30` 真实目标 + `60/60` 占位符保真度**；`blackout` 均为 **`0/30`**。
-- **专精 vs 通用新发现**：`GUI-Owl-1.5-8B` 在 `stripped_aria` 导出后常继续重复点击（`done_sig=10/30`），凸显 `ActionVerifier` 状态差分校验的价值；`Qwen3.5-9B` 达成 **`30/30` 干净终止**。
+- **三模型一致清零真实 GPU 泄露**：`none` `100.00%` / `v0.3 regex` `5.42%` → **`v1.1 composite_cn` `0.00%`**；**`placeholder_fs` 达成 `144/144`（`100.0%`）保真度**且全部优于 `none` 复制率；`blackout` 在全部 3 模型上均为 **`0%`** 真实目标达成。
+- **两大真实故障发现**：① `Holo2-8B` `zs` 误抄系统提示词示例 `EMAIL#a1b2c3`（`hash_corrupted`，被 `PrivacyVault` 安全拦截并在 `fs` 下治愈）；② `GUI-Owl-1.5-8B` 完成 `30/30` 真实目标却重复点击 `e8`（`done_sig=10/30`），论证 `ActionVerifier` 状态校验的必要性。
 
 ![Full 30-Task Strict-Export Real GPU Comparison](docs/figures/fig4_full30_comparison.png)
+![Placeholder Fidelity Across 3 Real 2026 VLMs](docs/figures/fig3_placeholder_fidelity.png)
 ![#4A Chinese Contextual Detector Ablation](docs/figures/fig5_detector_ablation_cn.png)
 
 ---
