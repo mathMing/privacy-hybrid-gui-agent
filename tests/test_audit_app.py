@@ -41,6 +41,9 @@ def test_builtin_audit_dashboard_routes_and_security(tmp_path: Path) -> None:
             assert r_home.status_code == 200
             assert "审计回放看板" in r_home.text
             assert "实时脱敏演练" in r_home.text
+            # Verify subpath-safe URL construction for reverse-proxy hosting (e.g. /gui-agent/)
+            assert "fetch(api('/api/sessions'))" in r_home.text
+            assert "fetch('/api/" not in r_home.text
 
             r_sb = client.get(f"{base}/sandbox?domain=crm")
             assert r_sb.status_code == 200
