@@ -288,6 +288,7 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
       <button data-tab="playground" onclick="switchTab('playground', this)">实时脱敏演练</button>
       <button data-tab="reports" onclick="switchTab('reports', this)">实验图表与报告</button>
       <button data-tab="sandbox" onclick="switchTab('sandbox', this)">合成靶场</button>
+      <a href="https://github.com/mathMing/privacy-hybrid-gui-agent/releases/download/v1.1.0/privacy_hybrid_gui_agent_demo_2min.mp4" target="_blank" rel="noopener" style="text-decoration:none;border:1px solid #0369a1;background:#0c4a6e;color:#bae6fd;padding:7px 12px;border-radius:8px;font-size:13px;font-weight:600;">🎬 2分钟演示视频 ↗</a>
     </nav>
   </header>
 
@@ -361,11 +362,14 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
         <button class="btn ghost" onclick="loadSandbox('medical')">医疗录入（全扰动）</button>
         <a id="sb-newtab" href="/sandbox?domain=crm&perturb=stripped_aria,popup_blocker,unprefixed_cn_pii" target="_blank" style="color:var(--accent);font-size:13px;">在新标签页打开 ↗</a>
       </div>
-      <iframe id="sandbox-frame" class="sandbox-frame" src="/sandbox?domain=crm&perturb=stripped_aria,popup_blocker,unprefixed_cn_pii"></iframe>
+      <iframe id="sandbox-frame" class="sandbox-frame" src="about:blank"></iframe>
     </div>
   </section>
 
   <script>
+    const BASE = window.location.pathname.replace(/\\/+$/, '');
+    function api(path) { return BASE + path; }
+
     const PRESETS = {
       crm: "Window: DemoCRM - Ticket #01 (Synthetic)\\nCustomer: user.crm01@example.invalid | Phone: 139 0000 0001\\nKey: sk-demoSynthCRM01000000000000000\\n备注：客户林虚构甲催促今日回电，邮寄地址北京市海淀区中关村南大街5号。",
       finance: "Window: DemoFinance - Reimbursement #02 (Synthetic)\\nBank: 6222 0200 0000 1002 | Email: user.finance02@example.invalid | Amount: ¥1,470.50\\nApproval server 10.20.30.102\\n备注：报销人王海燕提交差旅发票。",
@@ -387,7 +391,7 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
     }
 
     async function loadSessions() {
-      const items = await (await fetch('/api/sessions')).json();
+      const items = await (await fetch(api('/api/sessions'))).json();
       const box = document.getElementById('session-list');
       if (!items.length) { box.textContent = '暂无会话记录'; return; }
       box.innerHTML = '';
@@ -413,7 +417,7 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
       if (el) el.classList.add('active');
       document.getElementById('session-title').textContent = '会话：' + id;
       const enc = id.split('/').map(encodeURIComponent).join('/');
-      const data = await (await fetch('/api/sessions/' + enc)).json();
+      const data = await (await fetch(api('/api/sessions/' + enc))).json();
       const sm = data.summary || {};
       const stats = [
         ['完成状态', sm.completed ? '已完成' : '中止'],
@@ -428,7 +432,7 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
       let html = '<table><tr><th>步</th><th>脱敏模式</th><th>动作(脱敏)</th><th>通道</th><th>风险</th><th>耗时</th><th>脱敏截图</th></tr>';
       for (const r of data.steps) {
         const imgName = r.sanitized_screenshot_path ? r.sanitized_screenshot_path.split(/[\\\\/]/).pop() : '';
-        const imgTag = imgName ? `<img class="shot" src="/api/sessions/${enc}/image/${encodeURIComponent(imgName)}" />` : '-';
+        const imgTag = imgName ? `<img class="shot" src="${api('/api/sessions/' + enc + '/image/' + encodeURIComponent(imgName))}" />` : '-';
         html += `<tr>
           <td>${r.step_index}</td>
           <td>${r.privacy_mode}</td>
@@ -444,7 +448,7 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
     }
 
     async function loadAblation() {
-      const data = await (await fetch('/api/ablation')).json();
+      const data = await (await fetch(api('/api/ablation'))).json();
       document.getElementById('ablation-view').textContent = data.markdown || JSON.stringify(data.summary || {}, null, 2);
     }
 
@@ -456,7 +460,7 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
       const text = document.getElementById('pg-input').value;
       const mode = document.getElementById('pg-mode').value;
       const detector = document.getElementById('pg-detector').value;
-      const resp = await fetch('/api/sanitize', {
+      const resp = await fetch(api('/api/sanitize'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, mode, detector }),
@@ -481,17 +485,17 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
 
     async function loadFigures() {
       figuresLoaded = true;
-      const items = await (await fetch('/api/figures')).json();
+      const items = await (await fetch(api('/api/figures'))).json();
       const el = document.getElementById('fig-gallery');
       if (!items.length) { el.textContent = '暂无图表文件（docs/figures/）'; return; }
       el.innerHTML = items.map(f =>
-        `<div class="fig-card"><img src="${f.url}" alt="${f.name}" /><div class="cap">${f.name} (${(f.size_bytes/1024).toFixed(1)} KB)</div></div>`
+        `<div class="fig-card"><img src="${api(f.url)}" alt="${f.name}" /><div class="cap">${f.name} (${(f.size_bytes/1024).toFixed(1)} KB)</div></div>`
       ).join('');
     }
 
     async function loadReports() {
       reportsLoaded = true;
-      const data = await (await fetch('/api/reports')).json();
+      const data = await (await fetch(api('/api/reports'))).json();
       reportsCache = data.reports || [];
       const sel = document.getElementById('report-select');
       sel.innerHTML = reportsCache.map((r, i) => `<option value="${i}">${r.title} (${r.id})</option>`).join('');
@@ -505,12 +509,13 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
     }
 
     function loadSandbox(domain) {
-      const url = `/sandbox?domain=${encodeURIComponent(domain)}&perturb=stripped_aria,popup_blocker,unprefixed_cn_pii`;
+      const url = api(`/sandbox?domain=${encodeURIComponent(domain)}&perturb=stripped_aria,popup_blocker,unprefixed_cn_pii`);
       document.getElementById('sandbox-frame').src = url;
       document.getElementById('sb-newtab').href = url;
     }
 
     loadPreset('crm');
+    loadSandbox('crm');
     loadSessions();
     loadAblation();
   </script>
