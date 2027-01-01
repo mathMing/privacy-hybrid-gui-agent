@@ -109,6 +109,7 @@ def test_builtin_audit_dashboard_routes_and_security(tmp_path: Path) -> None:
             r_fig_png = client.get(f"{base}/api/figures/test_chart.png")
             assert r_fig_png.status_code == 200
             assert r_fig_png.headers["content-type"] == "image/png"
+            assert "max-age=3600" in r_fig_png.headers.get("cache-control", "")
 
             r_reports = client.get(f"{base}/api/reports")
             assert r_reports.status_code == 200

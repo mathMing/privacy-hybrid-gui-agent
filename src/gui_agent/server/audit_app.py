@@ -280,6 +280,7 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Privacy Hybrid GUI Agent v__VERSION__ — 隐私优先混合桌面代理</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1120'/%3E%3Cpath d='M16 5l9 4v6c0 5.6-3.8 10.6-9 12-5.2-1.4-9-6.4-9-12V9l9-4z' fill='none' stroke='%2338bdf8' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='15' r='3' fill='%2310b981'/%3E%3C/svg%3E" />
   <style>
     :root {
       --bg: #080d19;
@@ -477,7 +478,7 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
     /* Audit tab */
     .sess { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; cursor: pointer; background: var(--card); transition: all 0.14s ease; }
     .sess:hover, .sess.active { border-color: var(--accent); background: var(--card-hi); }
-    .sess-id { font-family: var(--mono); font-size: 12px; word-break: break-all; color: var(--ink-hi); }
+    .sess-id { font-family: var(--mono); font-size: 11.5px; overflow-wrap: anywhere; word-break: normal; color: var(--ink-hi); line-height: 1.4; }
     .sess-pills { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
     .stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
     .stat { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
@@ -490,7 +491,7 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
     .fig-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; margin-bottom: 22px; }
     .fig-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; transition: border-color 0.15s ease; }
     .fig-card:hover { border-color: var(--accent); }
-    .fig-card img { width: 100%; border-radius: 8px; background: #fff; cursor: zoom-in; display: block; }
+    .fig-card img { width: 100%; height: 220px; object-fit: contain; padding: 6px; border-radius: 8px; background: #fff; cursor: zoom-in; display: block; }
     .fig-card .fig-title { font-size: 13.5px; font-weight: 700; color: var(--ink-hi); margin-top: 10px; }
     .fig-card .cap { font-size: 11.5px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
 
@@ -1194,7 +1195,7 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
         const meta = FIG_META[f.name] || [f.name, '实验输出图表'];
         const url = api(f.url);
         return `<div class="fig-card">
-          <img src="${esc(url)}" alt="${esc(meta[0])}" onclick="openLightbox('${esc(url)}', '${esc(meta[0])} — ${esc(meta[1])}')" />
+          <img loading="lazy" src="${esc(url)}" alt="${esc(meta[0])}" onclick="openLightbox('${esc(url)}', '${esc(meta[0])} — ${esc(meta[1])}')" />
           <div class="fig-title">${esc(meta[0])}</div>
           <div class="cap">${esc(meta[1])}（${esc(f.name)} · ${(f.size_bytes/1024).toFixed(1)} KB）</div>
         </div>`;
@@ -1483,6 +1484,7 @@ def create_builtin_server(
                 ctype = mimetypes.guess_type(fpath.name)[0] or "image/png"
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", ctype)
+                self.send_header("Cache-Control", "public, max-age=3600")
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
@@ -1504,6 +1506,7 @@ def create_builtin_server(
                     ctype = mimetypes.guess_type(img_path.name)[0] or "image/png"
                     self.send_response(HTTPStatus.OK)
                     self.send_header("Content-Type", ctype)
+                    self.send_header("Cache-Control", "public, max-age=3600")
                     self.send_header("Content-Length", str(len(data)))
                     self.end_headers()
                     self.wfile.write(data)
