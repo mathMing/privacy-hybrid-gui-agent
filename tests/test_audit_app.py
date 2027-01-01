@@ -44,6 +44,7 @@ def test_builtin_audit_dashboard_routes_and_security(tmp_path: Path) -> None:
             # Verify subpath-safe URL construction for reverse-proxy hosting (e.g. /gui-agent/)
             assert "fetch(api('/api/sessions'))" in r_home.text
             assert "fetch('/api/" not in r_home.text
+            assert "https://github.com/mathMing/privacy-hybrid-gui-agent" in r_home.text
 
             r_sb = client.get(f"{base}/sandbox?domain=crm")
             assert r_sb.status_code == 200

@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/mathMing/privacy-hybrid-gui-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/mathMing/privacy-hybrid-gui-agent/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/badge/release-v1.1.0-0ea5e9.svg)](https://github.com/mathMing/privacy-hybrid-gui-agent/releases/tag/v1.1.0)
+[![Live Console](https://img.shields.io/badge/live_console-online-10b981.svg)](http://8.133.201.236/gui-agent/)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
@@ -11,7 +12,7 @@
   <img src="docs/figures/demo_privacy_proxy.gif" alt="Real Edge E2E Demo — Privacy-Preserving Hybrid GUI Agent v1.0.0" width="840" />
 </p>
 <p align="center"><em>本机真实 Microsoft Edge 全链路 E2E（100% 虚构 <code>@example.invalid</code> 靶场）：原界面 → <code>composite_cn</code> 脱敏（含无前缀中文名与弹窗 Z-order 修复）→ 关弹窗 → 本地还原 + 高危阻断 + 侧信道回显打码。</em></p>
-<p align="center">🎬 <strong><a href="https://github.com/mathMing/privacy-hybrid-gui-agent/releases/download/v1.1.0/privacy_hybrid_gui_agent_demo_2min.mp4">观看 / 下载 2 分钟 1080p 介绍与实机演示视频（含中文配音与字幕）</a></strong> · <a href="https://github.com/mathMing/privacy-hybrid-gui-agent/releases/download/v1.1.0/subtitles.srt">字幕 <code>.srt</code></a> · 复现脚本 <a href="scripts/build_demo_video.py"><code>scripts/build_demo_video.py</code></a></p>
+<p align="center">🌐 <strong><a href="http://8.133.201.236/gui-agent/">在线体验一体化控制台（阿里云上海 ECS）</a></strong> · 🎬 <strong><a href="https://github.com/mathMing/privacy-hybrid-gui-agent/releases/download/v1.1.0/privacy_hybrid_gui_agent_demo_2min.mp4">观看 / 下载 2 分钟 1080p 介绍与实机演示视频（含中文配音与字幕）</a></strong> · <a href="https://github.com/mathMing/privacy-hybrid-gui-agent/releases/download/v1.1.0/subtitles.srt">字幕 <code>.srt</code></a> · 复现脚本 <a href="scripts/build_demo_video.py"><code>scripts/build_demo_video.py</code></a></p>
 
 ---
 

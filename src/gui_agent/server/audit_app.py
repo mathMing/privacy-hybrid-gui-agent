@@ -289,6 +289,7 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
       <button data-tab="reports" onclick="switchTab('reports', this)">实验图表与报告</button>
       <button data-tab="sandbox" onclick="switchTab('sandbox', this)">合成靶场</button>
       <a href="https://github.com/mathMing/privacy-hybrid-gui-agent/releases/download/v1.1.0/privacy_hybrid_gui_agent_demo_2min.mp4" target="_blank" rel="noopener" style="text-decoration:none;border:1px solid #0369a1;background:#0c4a6e;color:#bae6fd;padding:7px 12px;border-radius:8px;font-size:13px;font-weight:600;">🎬 2分钟演示视频 ↗</a>
+      <a href="https://github.com/mathMing/privacy-hybrid-gui-agent" target="_blank" rel="noopener" style="text-decoration:none;border:1px solid var(--border);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:8px;font-size:13px;font-weight:600;">GitHub 仓库 ↗</a>
     </nav>
   </header>
 
